@@ -676,6 +676,7 @@ function rInput(){
   if(roundHasWork())h+='<button class="btn btn-d" onclick="roundAsk()">새로 시작</button>';
   else if(roundCanUndo())h+='<button class="btn btn-d" onclick="roundUndo()">되돌리기</button>';
   h+='</div></div>';
+  h+=aiPick();
   h+='<div id="aiFill">'+aiFillHtml()+'</div>';
 
   S.forEach(function(s,i){
@@ -1054,10 +1055,21 @@ function genRecover(jid,isCancelled){
   }
   return genWait(1500).then(poll);
 }
+// 연습용에서만: 글 쓰는 AI 고르기 (제미나이 / 클로드). 운영(IS_TEST=false)에서는 칸도 없고 보내지도 않는다
+var AI_PICK='gemini';try{if(localStorage.getItem('sori_ai')==='claude')AI_PICK='claude'}catch(e){}
+function aiPick(){
+  if(!IS_TEST)return '';
+  return '<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:var(--sub)">글 쓰는 AI<div id="aiSeg" class="seg'+(AI_PICK==='claude'?' w':'')+'"><i></i><button type="button" onclick="aiSet(\'gemini\')">제미나이</button><button type="button" onclick="aiSet(\'claude\')">클로드</button></div></div>';
+}
+function aiSet(v){
+  AI_PICK=v;try{localStorage.setItem('sori_ai',v)}catch(e){}
+  var s=document.getElementById('aiSeg');if(s)s.classList.toggle('w',v==='claude');
+}
 function genKakao(s,kw,isCancelled){
   function attempt(n){
     var jid=Math.random().toString(36).slice(2)+Date.now().toString(36);
-    return apiPost(GEN_V2?'generateKakao2':'generateKakao',{name:s.name,gg:s.gg,kw:kw,hist:s.hist,jid:jid}).then(got,function(e){
+    var req={name:s.name,gg:s.gg,kw:kw,hist:s.hist,jid:jid};if(IS_TEST)req.ai=AI_PICK;
+    return apiPost(GEN_V2?'generateKakao2':'generateKakao',req).then(got,function(e){
       if(GEN_V2&&/Unknown action/.test(e.message)){GEN_V2=false;return attempt(n)}
       var lost=e instanceof TypeError||e instanceof SyntaxError; // 연결이 끊김 (서버가 보낸 오류가 아님)
       return (lost&&GEN_V2?genRecover(jid,isCancelled):Promise.resolve(null)).then(function(d){
