@@ -303,7 +303,7 @@ body[data-view=students] .toast{bottom:150px}
 .seg:not(.w) button:nth-of-type(1),.seg.w button:nth-of-type(2){color:var(--ink)}
 /* 표 */
 .ldg-sum{margin-top:12px}
-.ldg-wrap{margin:12px 16px 0;padding-right:8px;background:var(--card);border-radius:20px;box-shadow:var(--lift2);overflow:hidden;touch-action:pan-y}
+.ldg-wrap{margin:12px 16px 0;padding-right:8px;background:var(--card);border-radius:20px;box-shadow:var(--lift2);overflow:hidden;touch-action:pan-y;position:relative}
 .ldg{transition:transform .28s cubic-bezier(.2,.8,.2,1)}.ldg.drag{transition:none}
 .ldg{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:13px;user-select:none;-webkit-user-select:none}
 .ldg th{color:var(--sub);font-size:12px;font-weight:600;padding:12px 6px 10px;text-align:left;border-bottom:.5px solid var(--line)}
@@ -338,6 +338,12 @@ body[data-view=students] .toast{bottom:150px}
 .ldg .tl.d3{background:#F8D8D4;color:#A23A30}
 .ldg .tl .due{font-size:12.5px;font-weight:600}
 .ldg .tl .pd{display:block}
+/* 한 번 누른 칸: 한 번 더 누르면 적힐 날짜를 흐리게 보여 주고, 위에 '메모' 단추를 띄운다 (표 크기는 그대로) */
+.ldg .tl.tap{background:var(--card);border:1.5px dashed var(--done)}
+.ldg .tl.tap .dt{opacity:.5}
+.tapm{position:absolute;z-index:3;height:34px;padding:0 14px;border:none;border-radius:17px;background:var(--card);color:var(--ink);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 1px rgba(38,35,31,.16),0 3px 12px rgba(38,35,31,.22);animation:vOpa .15s ease both}
+.ldg.drag~.tapm{visibility:hidden}
+.ldg.wide .tl.tap .dt{font-size:10.5px}
 .ldg tr.r-ret .tl{opacity:.6}
 /* 아직 못 받은 해의 칸: 눌리지 않고, 연한 막대가 깜빡인다. 도착하면 내용이 서서히 나타난다 */
 .ldg td.c-wait{cursor:default}.ldg td.c-wait:active{background:transparent}
@@ -1460,8 +1466,8 @@ function checkFirstRun(){
 
 // ═══ 수납 현황표 (종이 양식) ═══
 // 기본은 전월·이번 달 두 칸. 월 제목(또는 "6개월 보기")을 누르면 6개월로 펼쳐진다.
-// 칸을 누르면 납부일·메모 창이 뜨고, 저장을 눌러야 기록된다. 이름 줄을 누르면 원생 정보 수정.
-var LDG={y:new Date().getFullYear(),m:new Date().getMonth()+1,wide:false,Y:{},at:{},busy:{},rows:[],saving:{},ver:{},swiped:0,lastDate:'',err:'',anim:'',pop:''};
+// 안 낸 칸은 두 번 누르면 오늘 날짜로 납부 (한 번 누르면 적힐 날짜가 흐리게 보인다). 낸 칸을 누르면 납부일·메모 창. 이름 줄을 누르면 원생 정보 수정.
+var LDG={y:new Date().getFullYear(),m:new Date().getMonth()+1,wide:false,Y:{},at:{},busy:{},rows:[],saving:{},ver:{},swiped:0,lastDate:'',err:'',anim:'',pop:'',tap:null,hit:null,down:false};
 var RET=[]; // 퇴원 원생 (복원용)
 var LDG_METHODS=['카드','현금','앱','현영','계좌'];
 
@@ -1532,7 +1538,7 @@ function switchTab(t){
   else if(VIEW!=='input')rInput();
 }
 
-function ldgOpen(){LDG.pct=0;LDG.sel=null;setView('ledger');ldgLoad()}
+function ldgOpen(){LDG.pct=0;LDG.sel=null;LDG.tap=null;setView('ledger');ldgLoad()}
 
 // 폰에 저장된 표를 먼저 보여주고, 뒤에서 최신 내용을 받아 바꾼다 (1년치 = 요청 1번)
 // 표는 기다리지 않고 바로 그린다. 아직 못 받은 해의 칸만 "받는 중"으로 두고, 도착하면 채운다.
@@ -1649,15 +1655,18 @@ function ldgCellHtml(i,c,isCur){
   var paid=!!(v&&v.paid),due=paid||s.retired||ldgBefore(s,c.y,c.m)?0:ldgDue(c.y,c.m),inner='';
   var pick=!!(LDG.sel&&LDG.sel[ldgKey(s.name,c.y,c.m)]);
   if(pick)return '<td class="'+cls+'" onclick="ldgEdit('+i+','+c.y+','+c.m+')"><div class="tl pick"><span class="pk">✓</span></div></td>';
-  if(paid)inner='<span class="pd"><span class="ck'+(LDG.pop===ldgKey(s.name,c.y,c.m)?' pop':'')+'">✓</span><span class="dt">'+ldgShortDate(v.date)+'</span></span>';
+  var tap=!paid&&LDG.tap&&LDG.tap.k===ldgKey(s.name,c.y,c.m);
+  if(tap)inner='<span class="dt">'+ldgShortDate(LDG.tap.d)+'</span>';
+  else if(paid)inner='<span class="pd"><span class="ck'+(LDG.pop===ldgKey(s.name,c.y,c.m)?' pop':'')+'">✓</span><span class="dt">'+ldgShortDate(v.date)+'</span></span>';
   else if(due)inner='<span class="due">미납</span>';
   if(v&&v.memo)inner+='<span class="memo">'+esc(String(v.memo))+'</span>';
-  return '<td class="'+cls+'" onclick="ldgEdit('+i+','+c.y+','+c.m+')"><div class="tl'+(paid?' paid':due?' d'+due:'')+'">'+inner+'</div></td>';
+  return '<td class="'+cls+'" onclick="ldgEdit('+i+','+c.y+','+c.m+')"><div class="tl'+(paid?' paid':tap?' tap':due?' d'+due:'')+'">'+inner+'</div></td>';
 }
 
 function ldgRender(){
   var cols=ldgCols(),now=new Date(),cy=now.getFullYear(),cm=now.getMonth()+1,h=ldgHeadHtml();
   var rows=LDG.rows=ldgRows();
+  if(LDG.tap&&(LDG.sel||LDG.tap.v!==ldgTapView()))LDG.tap=null; // 달이나 보기가 바뀌었다
   if(LDG.err)h+='<div class="bar"><span class="bar-info">불러오기 실패: '+esc(LDG.err)+'</span><button class="btn btn-d" onclick="ldgLoad(true)">다시 시도</button></div>';
   else h+=ldgSummaryHtml(rows);
   var nsel=LDG.sel?Object.keys(LDG.sel).length:0;
@@ -1677,21 +1686,71 @@ function ldgRender(){
   if(!rows.length)h+='<tr><td class="c-empty" colspan="'+(cols.length+1)+'">원생이 없어요</td></tr>';
   h+='</tbody></table></div>';
   h+='<div class="ldg-lg"><span>미납</span><span><i style="background:#FBF1CB"></i>6일부터</span><span><i style="background:#FBE1CA"></i>16일부터</span><span><i style="background:#F8D8D4"></i>달 넘김</span></div>';
-  h+='<div class="ldg-cap">칸을 누르면 납부일 · 이름을 누르면 원생 정보<br>표를 옆으로 밀거나 ‹ ›를 누르면 '+(LDG.wide?'3개월씩':'한 달씩')+' 넘어가요</div>';
+  h+='<div class="ldg-cap">칸을 두 번 누르면 오늘 납부 · 이름을 누르면 원생 정보<br>표를 옆으로 밀거나 ‹ ›를 누르면 '+(LDG.wide?'3개월씩':'한 달씩')+' 넘어가요</div>';
   if(LDG.sel)h+='<div class="ldg-pad"></div><div class="fab-wrap"><div class="det-btns"><button type="button" class="btn btn-d" onclick="ldgSelOff()">취소</button>'+
     '<button type="button" class="btn-fab" onclick="ldgSelAsk()"'+(nsel?'':' disabled')+'>'+(nsel?nsel+'칸 납부 처리':'칸을 골라주세요')+'</button></div></div>';
   var st=window.scrollY;Q('app',h);window.scrollTo(0,st);
-  LDG.anim='';LDG.pop='';LDG.fresh=0;
+  LDG.anim='';LDG.pop='';LDG.fresh=0;ldgTapMemo();
   var sb=document.getElementById('sumBar');
   if(sb)setTimeout(function(){sb.style.width=sb.getAttribute('data-to')+'%'},30);
 }
 
+// ── 칸을 한 번 누른 상태 (LDG.tap) ──
+// 다른 곳을 누르거나 달·보기·탭이 바뀌거나 3초가 지나면 사라진다. 저장은 두 번째 누름에서만 (ldgEdit)
+var LDG_TM=null;
+function ldgTapView(){return LDG.y+'|'+LDG.m+'|'+LDG.wide}
+function ldgTapOn(name,y,m){
+  ldgTapOff();
+  LDG.tap={k:ldgKey(name,y,m),name:name,y:y,m:m,d:ldgToday(),v:ldgTapView()};
+  ldgTapDraw(LDG.tap);LDG_TM=setTimeout(ldgTapEnd,3000);
+}
+function ldgTapOff(){var t=LDG.tap;clearTimeout(LDG_TM);LDG.tap=null;if(t&&VIEW==='ledger')ldgTapDraw(t)}
+// 손가락이 닿아 있는 동안에는 칸을 바꿔 그리지 않는다 (밀던 표가 멈춰 버린다)
+function ldgTapEnd(){if(LDG.down)LDG_TM=setTimeout(ldgTapEnd,300);else ldgTapOff()}
+// 그 칸 하나만 다시 그린다
+function ldgTapDraw(t){
+  var w=document.getElementById('ldgWrap'),i=-1,j=-1,now=new Date();
+  LDG.rows.forEach(function(r,k){if(r.name===t.name)i=k});
+  ldgCols().forEach(function(c,k){if(c.y===t.y&&c.m===t.m)j=k});
+  var tr=w&&i>=0&&j>=0?w.querySelectorAll('tbody tr')[i]:null;
+  if(tr)tr.children[j+1].outerHTML=ldgCellHtml(i,t,t.y===now.getFullYear()&&t.m===now.getMonth()+1);
+  ldgTapMemo();
+}
+// 흐린 칸 바로 위의 '메모' 단추. 누르면 납부일·메모 창
+function ldgTapMemo(){
+  var w=document.getElementById('ldgWrap'),b=w&&w.querySelector('.tapm'),el=w&&w.querySelector('.tl.tap'),t=LDG.tap;
+  if(b)b.remove();if(!el||!t)return;
+  b=document.createElement('button');b.type='button';b.className='tapm';b.textContent='메모';
+  b.onclick=function(){LDG.rows.forEach(function(r,i){if(r.name===t.name)ldgEdit(i,t.y,t.m,true)})};
+  w.appendChild(b);
+  var p=w.getBoundingClientRect(),q=el.getBoundingClientRect(),x=q.left-p.left+q.width/2-b.offsetWidth/2;
+  b.style.left=Math.max(6,Math.min(p.width-b.offsetWidth-6,x))+'px';b.style.top=(q.top-p.top-38)+'px';
+}
+document.addEventListener('pointerdown',function(e){
+  LDG.down=true;if(!LDG.tap)return;
+  var q=e.target.closest?e.target.closest('.tapm,td.c-m'):null;
+  if(!q||q.tagName==='TD'&&!q.querySelector('.tl.tap'))ldgTapOff();
+},true);
+// 저장하자마자 그 자리에 뜬 알림의 되돌리기가 잇단 누름에 눌리지 않게
+document.addEventListener('click',function(e){
+  if(LDG.hit&&Date.now()-LDG.hit.t<600&&e.target.closest&&e.target.closest('#toast')){e.stopPropagation();e.preventDefault()}
+},true);
+['pointerup','pointercancel'].forEach(function(t){document.addEventListener(t,function(){LDG.down=false},true)});
+
 // ── 칸: 납부일·메모 ──
+// 안 낸 칸은 두 번 눌러 오늘 날짜로 바로 저장. 낸 칸, 퇴원 원생, '메모' 단추(memo)는 창을 연다
 // 납부일은 직전에 저장한 날짜로 열린다 (같은 날 낸 사람들을 연달아 적기 편하게). 앱을 새로 켜면 오늘.
-function ldgEdit(i,y,m){
+function ldgEdit(i,y,m,memo){
   var s=LDG.rows[i];if(!s||!LDG.Y[y]||Date.now()-LDG.swiped<400)return;
   if(LDG.sel){ldgSelToggle(s.name,y,m);return}
-  var c=ldgCell(y,m,s.name)||{},paid=!!c.paid,a='('+i+','+y+','+m+',';
+  var c=ldgCell(y,m,s.name)||{},paid=!!c.paid,a='('+i+','+y+','+m+',',k=ldgKey(s.name,y,m),t=LDG.tap;
+  if(LDG.hit&&LDG.hit.k===k&&Date.now()-LDG.hit.t<600)return; // 방금 저장한 칸을 잇달아 누른 것
+  if(!paid&&!memo&&!s.retired){
+    if(!t||t.k!==k){ldgTapOn(s.name,y,m);return}
+    clearTimeout(LDG_TM);LDG.tap=null;LDG.hit={k:k,t:Date.now()};
+    ldgSave(s.name,y,m,true,t.d,c.memo||'',true);return;
+  }
+  ldgTapOff();
   showModal('<div class="modal-title">'+esc(String(s.name))+' · '+m+'월</div>'+
     '<div class="modal-fee">'+(Number(s.fee)?'수강료 <b>'+Number(s.fee).toLocaleString()+'원</b>':'수강료가 아직 안 적혀 있어요')+'</div>'+
     '<label class="fld"><span>납부일</span><input type="date" id="edDate" value="'+esc(c.date||LDG.lastDate||ldgToday())+'"></label>'+
