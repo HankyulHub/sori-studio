@@ -11,7 +11,7 @@
 <style>
 /* ═══ 안내문 탭 (포스터 만들기: poster.html을 안에 띄움) ═══ */
 #poster{position:fixed;left:50%;transform:translateX(-50%);top:0;bottom:0;width:100%;max-width:500px;z-index:40;display:none;background:var(--bg)}
-#poster iframe{display:block;width:100%;height:100%;border:0;opacity:0;transition:opacity .25s}#poster iframe.on{opacity:1}
+#poster .loading{position:absolute;inset:0;justify-content:center;padding-bottom:80px}#poster iframe{position:relative;display:block;width:100%;height:100%;border:0;opacity:0;transition:opacity .25s}#poster iframe:not(.on){pointer-events:none}#poster iframe.on{opacity:1}
 body[data-view=poster] #poster{display:block}body[data-view=poster]{overflow:hidden}
 body[data-view=poster] #app,body[data-view=poster] .banner{display:none}
 body[data-view=poster].poster-in .tabbar{display:none}
@@ -1497,16 +1497,32 @@ function ldgDue(y,m){
 }
 
 // ═══ 안내문 탭: 포스터 화면을 처음 누를 때 한 번만 불러온다 (그 전에는 앱 여는 속도에 영향 없음) ═══
-var PD=0;
+// PST: 0 안 부름 / 1 부르는 중 / 2 다 됨 / 3 실패. 다 되면 포스터가 'ready'를 보낸다
+var PD=0,PST=0,PAT=0,PTM=null;
 function posOpen(){
   setView('poster');
-  var p=document.getElementById('poster');if(p.firstChild)return;
-  var f=document.createElement('iframe');f.title='안내문 만들기';f.allow='web-share';f.onload=function(){f.classList.add('on')};
+  if(PST===2||PST===1&&Date.now()-PAT<30000)return; // 30초 넘게 소식이 없으면 새로 부른다
+  posLoad();
+}
+function posLoad(){
+  var p=document.getElementById('poster');PST=1;PAT=Date.now();PD=0;clearTimeout(PTM);document.body.classList.remove('poster-in');
+  p.innerHTML='<div class="loading"><div class="spin"></div></div>';
+  var f=document.createElement('iframe');f.title='안내문 만들기';f.allow='web-share';
+  // 인터넷이 끊기면 오류 화면이 대신 들어온다 (안을 들여다볼 수 없음)
+  f.onload=function(){if(PST===1){clearTimeout(PTM);PTM=setTimeout(posFail,posDoc(f)?8000:0)}};
   f.src='poster.html#app';p.appendChild(f);
+}
+function posDoc(f){try{return f.contentDocument&&f.contentDocument.body}catch(e){return null}}
+function posReady(){clearTimeout(PTM);PST=2;var p=document.getElementById('poster'),l=p.querySelector('.loading');if(l)l.remove();p.querySelector('iframe').classList.add('on')}
+function posFail(){
+  var p=document.getElementById('poster'),b=posDoc(p.querySelector('iframe'));if(b&&b.dataset.ready)return posReady();
+  PST=3;p.innerHTML='<div class="loading"><div>안내문을 불러오지 못했어요</div><button type="button" class="btn btn-y" onclick="posLoad()">다시 시도</button></div>';
 }
 function posFrame(){var f=document.querySelector('#poster iframe');return f&&f.contentWindow}
 window.addEventListener('message',function(e){
-  if(!e.data||e.data.sori!=='depth'||e.source!==posFrame())return;
+  if(!e.data||e.source!==posFrame())return;
+  if(e.data.sori==='ready')return posReady();
+  if(e.data.sori!=='depth')return;
   PD=e.data.d;document.body.classList.toggle('poster-in',!!e.data.hide);histSync();
 });
 function switchTab(t){
