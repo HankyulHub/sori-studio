@@ -640,7 +640,7 @@ function init(){
     S=data.filter(function(s){return!s.retired});
     RET=data.filter(function(s){return s.retired});
     S.forEach(stuAdopt);
-    outLoad();kwDraftLoad();
+    outLoad();edLoad();kwDraftLoad();
     if(!document.getElementById('splash'))viewAnim('v-fade');
     rInput();outRun();
     splashOff();
@@ -669,6 +669,7 @@ function modalAway(){
   var nodes=[].slice.call(c.childNodes),id=MODAL_ID,was=MODAL_WAS,ed=STU_ED;
   closeModal();
   if(dirty)T('저장하지 않고 닫았어요',function(){
+    if(MODAL_ID)modalAway(); // 그 사이에 연 창에 적던 것이 있으면 그것도 되돌릴 수 있게 닫는다
     if(c.firstChild!==nodes[0]){c.innerHTML='';nodes.forEach(function(n){c.appendChild(n)})}
     MODAL_ID=id;MODAL_WAS=was;STU_ED=ed;document.getElementById('modal').classList.add('on');histSync();
   });
@@ -826,7 +827,7 @@ function kwCh(row,v){
   updRow(row);
 }
 // 적어 둔 키워드(아직 글을 안 만든 것)를 폰에 남긴다 → 앱을 껐다 켜도 그대로.
-// 서버에는 생성할 때만 보낸다 (서버의 키워드 칸은 '지난 키워드'라서 미리 보내면 덮인다). 글이 만들어진 키워드는 저절로 빠진다
+// 서버에는 새 글이 만들어졌을 때 그 글과 함께만 보낸다. 먼저 보내면, 만드는 중에 앱이 꺼졌을 때 지난 글이 새 키워드로 쓴 글처럼 보인다. 글이 만들어진 키워드는 저절로 빠진다
 function kwKey(){return 'sori_kw_'+(IS_TEST?'t':'m')}
 function kwKeep(){
   var a=[];
@@ -941,7 +942,6 @@ function genOne(row){
   var s=S.find(function(x){return x.row===row}),kw=KW[row]||'';
   if(!s||!kw.trim()||REGEN.has(row)||GEN)return;
   REGEN.add(row);genStart(s);updRow(row);
-  outPut('saveKeywords',[s]);
   genKakao(s,kw).then(function(r){
     REGEN.delete(row);
     if(genApply(s,r,kw))T(s.name+' 생성 완료 ✓');genShow();
@@ -952,13 +952,19 @@ function genOne(row){
 }
 // 있던 글은 새 글이 올 때까지 그대로 둔다. 지난번 실패 문구만 치운다
 function genStart(s){if(FAIL.has(s.row))clearMsg(s)}
-// 새 글을 넣는다. 그 사이에 복사했거나 지금 손으로 고치는 중인 글은 덮지 않는다 (그때는 false)
+// 새 글을 넣는다. 그 사이에 복사했거나 손으로 고친 글(GEN_BASE: 쓰기 시작할 때의 글과 다름)은 덮지 않는다 (그때는 false)
+var GEN_BASE={};
 function genApply(s,r,kw){
   var row=s.row;
   if(DONE.has(row))return false;
-  if(detOn(row)&&document.getElementById('msgbox')){T(s.name+' 글을 고치는 중이라 새 글은 넣지 않았어요');return false}
+  var b=detOn(row)&&document.getElementById('msgbox'),m=MSG[row]||'';
+  if(m.trim()&&m!==GEN_BASE[row]){ // 고친 글을 이 키워드의 글로 삼는다 (일괄 생성이 또 덮지 않게)
+    GENKW[row]=kw;outPut('saveMessage',row,m,kw);kwKeep();
+    T(s.name+' 고친 글이 있어 새 글은 넣지 않았어요');return false;
+  }
+  if(b){T(s.name+' 글을 고치는 중이라 새 글은 넣지 않았어요');return false}
   MSG[row]=r.text;SHORT[row]=!!r.short;GENKW[row]=kw;FAIL.delete(row);SEEN.delete(row);
-  outPut('saveMessage',row,r.text);kwKeep();
+  outPut('saveMessage',row,r.text,kw);kwKeep();
   return true;
 }
 // 실패: 있던 글이 있으면 그대로 두고, 없을 때만 실패 문구를 보여 준다 (FAIL인 글은 복사·저장하지 않는다)
@@ -1013,7 +1019,7 @@ function roundStart(){
     delete KW[r];delete GENKW[r];AIKW.delete(r);clearMsg(s);DONE.delete(r);
   });
   kwKeep();rInput();window.scrollTo(0,0);
-  outFlush().then(function(){return apiPost('roundReset',{},true)}).then(function(){T('새로 시작했어요')}).catch(function(e){
+  outFlush().then(function(){return apiPost('roundReset',{},true)}).then(function(){S.forEach(function(s){SRV[s.row]=''});T('새로 시작했어요')}).catch(function(e){
     roundRestore(b);if(VIEW==='input')rInput();T('새로 시작 실패: '+errKo(e));
   });
 }
@@ -1027,7 +1033,7 @@ function roundUndo(){
   kwKeep();rInput();
   // 복사완료가 달 기준인지 회차 기준인지는 서버가 알므로, 되돌린 뒤 복사완료만 서버 것으로 맞춘다
   outFlush().then(function(){return apiPost('roundUndo',{},true)}).then(function(){
-    T('되돌렸어요');
+    S.forEach(function(s){SRV[s.row]=MSG[s.row]||''});T('되돌렸어요');
     return apiGet('loadStudents2').then(function(data){
       (data||[]).forEach(function(x){if(!S.some(function(s){return s.row===x.row}))return;if(x.done)DONE.add(x.row);else DONE.delete(x.row)});
       if(VIEW==='input')rInput();
@@ -1064,12 +1070,13 @@ function needGen(s){
   var m=MSG[s.row];
   return!m||!m.trim()||FAIL.has(s.row)||(KW[s.row]||'').trim()!==(GENKW[s.row]||'').trim();
 }
+// 있던 글이 지금 키워드로 쓴 글이 아님 (키워드를 바꾸고 아직 다시 안 썼거나, 만들다 실패했거나, 앱이 꺼졌음)
+function isStale(s){return!!MSG[s.row]&&!FAIL.has(s.row)&&!!(KW[s.row]||'').trim()&&needGen(s)}
 function clearMsg(s){delete MSG[s.row];delete SHORT[s.row];FAIL.delete(s.row)}
 function genAllSkip(){
   if(GEN)return;
   var tg=S.filter(function(s){return(KW[s.row]||'').trim()&&!DONE.has(s.row)&&!REGEN.has(s.row)&&needGen(s)});
   if(!tg.length){T('새로 생성할 학생이 없습니다');rList();return}
-  outPut('saveKeywords',tg);
   genGo(tg);rList();
 }
 
@@ -1155,13 +1162,14 @@ function genRecover(jid,isCancelled){
 var AI_PICK='gemini';try{if(localStorage.getItem('sori_ai')==='claude')AI_PICK='claude'}catch(e){}
 function aiPick(){
   if(!IS_TEST)return '';
-  return '<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:var(--sub)">글 쓰는 AI<div id="aiSeg" class="seg'+(AI_PICK==='claude'?' w':'')+'"><i></i><button type="button" onclick="aiSet(\'gemini\')">제미나이</button><button type="button" onclick="aiSet(\'claude\')">클로드</button></div></div>';
+  return '<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:10px 16px;font-size:13px;color:var(--sub)">글 쓰는 AI<div id="aiSeg" class="seg'+(AI_PICK==='claude'?' w':'')+'"><i></i><button type="button" onclick="aiSet(\'gemini\')">제미나이</button><button type="button" onclick="aiSet(\'claude\')">클로드</button></div></div>';
 }
 function aiSet(v){
   AI_PICK=v;try{localStorage.setItem('sori_ai',v)}catch(e){}
   var s=document.getElementById('aiSeg');if(s)s.classList.toggle('w',v==='claude');
 }
 function genKakao(s,kw,isCancelled){
+  GEN_BASE[s.row]=MSG[s.row]||'';
   function attempt(n){
     var jid=Math.random().toString(36).slice(2)+Date.now().toString(36);
     var req={name:s.name,gg:s.gg,kw:kw,hist:s.hist,jid:jid};if(IS_TEST)req.ai=AI_PICK;
@@ -1299,7 +1307,7 @@ function buildOneCard(s,edit,status){
     stHtml='<span class="regen-wait"><span class="spin-s"></span>다시 쓰는 중</span>';
   }else if(status==='review'&&genWaits(s)){
     stHtml='<span class="card-st st-ungen">다시 쓰기 대기</span>';
-  }else if(EDITED.has(s.row)&&status==='review'){
+  }else if((EDITED.has(s.row)||isStale(s))&&status==='review'){
     stHtml='<button type="button" class="pill pill-review" onclick="event.stopPropagation();doRegenFromList('+s.row+')">다시 쓰기</button>';
   }else{stHtml='<span class="card-st '+stC+'">'+stT+'</span>'}
 
@@ -1321,8 +1329,6 @@ function toggleEdit(){
     if(EDITMODE){btn.textContent='수정 완료';btn.classList.remove('btn-d');btn.classList.add('btn-y')}
     else{
       btn.classList.remove('btn-y');btn.classList.add('btn-d');btn.textContent='키워드 수정';
-      var reviewS=S.filter(function(s){return isReview(s)});
-      outPut('saveKeywords',reviewS);
       refreshCards();
     }
   }
@@ -1345,8 +1351,29 @@ function goBackFromDet(){
 }
 // 고치던 글을 저장한다 (바뀐 게 없으면 안 보냄)
 function editSave(){
-  var b=document.getElementById('msgbox'),s=S[CI];if(!b||!s||b.value===b._was)return;
-  b._was=b.value;MSG[s.row]=b.value;outPut('saveMessage',s.row,b.value);
+  var b=document.getElementById('msgbox'),s=S[CI];if(!b||!s)return;
+  if(b.value!==b._was){b._was=b.value;MSG[s.row]=b.value;outPut('saveMessage',s.row,b.value)}
+  edDrop(s.row);
+}
+// 고치는 중인 글과 서버가 끝내 받지 않은 글을 폰에 남긴다 → 앱이 꺼져도 다음에 켤 때 이어서 저장한다
+// ED[줄]={n:이름, v:글, b:[그때 서버에 있던 글, 고치기 전 글], kw:글과 함께 보낼 키워드}
+var ED={};
+function edKey(){return 'sori_ed_'+(IS_TEST?'t':'m')}
+function edKeep(){try{if(Object.keys(ED).length)localStorage.setItem(edKey(),JSON.stringify(ED));else localStorage.removeItem(edKey())}catch(e){}}
+function edPut(row,v,was,kw){var s=outStu(row);if(s){ED[row]={n:s.name,v:v,b:[SRV[row]||'',was],kw:kw};edKeep()}}
+function edDrop(row){if(ED[row]){delete ED[row];edKeep()}}
+function sameMsg(a,b){return String(a||'').replace(/\s+/g,'')===String(b||'').replace(/\s+/g,'')}
+function edLoad(){
+  var a={};try{a=JSON.parse(localStorage.getItem(edKey()))||{}}catch(e){}
+  Object.keys(a).forEach(function(k){
+    var d=a[k],row=+k,cur=FAIL.has(row)?'':MSG[row]||'';
+    if(DONE.has(row)||!S.some(function(s){return s.row===row&&s.name===d.n})||!d.v.trim()||sameMsg(cur,d.v))return;
+    if(!d.b.some(function(x){return sameMsg(x,cur)}))return; // 그 사이 다른 글로 바뀌었으면 덮지 않는다
+    MSG[row]=d.v;FAIL.delete(row);SEEN.add(row);
+    if(d.kw!==undefined)KW[row]=GENKW[row]=PrevKW[row]=d.kw;
+    outPut('saveMessage',row,d.v,d.kw);
+  });
+  ED={};edKeep();
 }
 
 function buildCarousel(anim){
@@ -1371,12 +1398,20 @@ function madeUp(s){
   if(!kw.trim()||FAIL.has(s.row)||SEEN.has(s.row))return false;
   function norm(t){return t.replace(/\[\d{4}-\d{2}\]/g,'/').replace(/(\d)\s+(?=\d)/g,'$1,').replace(/\s+/g,'').replace(/부르[크그][뮐밀]러/g,'부르크뮐러').replace(/어드벤[쳐처]/g,'어드벤처')}
   var m=norm(MSG[s.row]||''),src=norm([kw,s.hist,s.prevMsg].filter(Boolean).join(' / ')),has={},bad=false;
+  var cnt=/^번(째|씩|이상|정도|이나|만|더|반복|연습(?!곡)|치|쳐|(의|을|으로|까지)(수업|레슨|연습(?!곡|하고있)|반복|기회|시도|나누|나눠|채우|진행|들))/;
+  var cntB=/^번(째|씩|이상|정도|이나|더|반복)/; // 교재 이름 바로 뒤의 번호
+  var inBook=new RegExp('('+BOOKS+'|\\d권)(\\d+번?)?(의|에서|은|는|,)?$'),often=/(모두|총|전부|하루|일주일|한주|매주|매일|한달|한시간|날마다|때마다|최소|적어도)[가-힣]{0,3}$/;
   (src.match(/\d+/g)||[]).forEach(function(n){has[+n]=1});
   src.replace(/(\d+)[~\-–](\d+)/g,function(_,a,b){if(b-a<60)for(var i=+a;i<=+b;i++)has[i]=1}); // "12~15번"
-  m.replace(new RegExp('('+BOOKS+')(\\d*)','g'),function(_,b,n){if(src.indexOf(b)<0||n&&!has[+n])bad=true});
+  m.replace(new RegExp('('+BOOKS+')(\\d*)','g'),function(a,b,n,i){if(src.indexOf(b)<0||n&&!has[+n]&&!cntB.test(m.substr(i+a.length,8)))bad=true});
   m.replace(/(\d+)(권|번|쪽|페이지|단원)/g,function(all,n,u,i){
-    var after=m.substr(i+all.length,12);
-    if(u==='번'&&(/^(째|씩|이상|정도|이나|만|더|반복|연습|치|쳐)/.test(after)||+n<=5&&/손가락/.test(m.substr(Math.max(0,i-8),20+all.length))))return; // 횟수, 손가락 번호
+    var after=m.substr(i+all.length,12),pre=m.slice(Math.max(0,i-16),i).replace(/\d+번?[~\-–,]$/,'');
+    if(u==='번'){
+      var bk=inBook.test(pre);
+      if((bk?cntB:cnt).test(u+after)||+n<=5&&/손가락/.test(m.substr(Math.max(0,i-8),20+all.length)))return; // 횟수, 손가락 번호
+      // 교재나 권 바로 뒤가 아니면, '12번 곡·12번까지·12번을'처럼 곡을 가리킬 때만 번호로 본다 ('모두 8번 진행', '하루에 3번'은 횟수)
+      if(!bk&&(often.test(pre)||!/^(연습)?곡|^(까지|부터|을|의|으로|에서|과)/.test(after)))return;
+    }
     if(u==='권'?src.indexOf(n+'권')<0&&!new RegExp('('+BOOKS+')'+n+'(?![\\d번])').test(src):!has[+n])bad=true;
   });
   return bad;
@@ -1390,7 +1425,8 @@ function rDet(slide){
   var sentBadge=d?'<div class="sent-badge">복사 완료</div>':'';
   var warn=[];
   if(!d&&isShort)warn.push('메시지가 짧거나 중간에 끊겼을 수 있어요. 확인 후 수정하세요.');
-  if(!d&&madeUp(s))warn.push('키워드에 없는 진도가 있어요. 확인해 주세요');
+  if(!d&&isStale(s)&&!SEEN.has(s.row)){if(!REGEN.has(s.row)&&GEN_NOW!==s.row&&!genWaits(s))warn.push('키워드를 바꾸기 전에 쓴 글이에요')}
+  else if(!d&&madeUp(s))warn.push('키워드에 없는 진도가 있어요. 확인해 주세요');
   var shortWarn=warn.length?'<div class="short-warn" id="detWarn">'+warn.join('<br>')+'</div>':'';
   var tagHtml='';
   if(!d){
@@ -1439,7 +1475,7 @@ function enterEdit(row,e){
   ta.className='msg-area';ta.id='msgbox';ta.value=ta._was=m;
   ta.addEventListener('input',function(){
     if(this.value.trim())FAIL.delete(row);
-    MSG[row]=this.value;SHORT[row]=false;SEEN.add(row);
+    MSG[row]=this.value;SHORT[row]=false;SEEN.add(row);edPut(row,this.value,ta._was);
     if(ta.scrollHeight>ta.clientHeight)ta.style.height=ta.scrollHeight+'px'; // 글이 길어지면 칸도 길어지게
   });
   div.parentNode.replaceChild(ta,div);
@@ -1499,7 +1535,7 @@ function doCopy(row){
   copyText(m).then(function(ok){
     if(!ok){COPY_AT=0;T('복사하지 못했어요. 한 번 더 눌러 주세요');return}
     COPY_AT=Date.now();MSG[row]=m;
-    if(!DONE.has(row)){DONE.add(row);SHORT[row]=false;outPut('markDone',row,m);kwKeep()}
+    if(!DONE.has(row)){DONE.add(row);SHORT[row]=false;outPut('markDone',row,m,EDITED.has(row)?KW[row]:undefined);edDrop(row);kwKeep()}
     if(!detOn(row))return;
     var gl=S.filter(function(x){return MSG[x.row]&&!FAIL.has(x.row)});
     var p=gl.findIndex(function(x){return x.row===row});
@@ -1514,7 +1550,6 @@ function doRegen(row){
   if(!kw.trim()){T('키워드를 입력해주세요');return}
   if(REGEN.has(row))return;
   editSave();
-  if(kw.trim()!==(GENKW[row]||'').trim())outPut('saveKeywords',[s]);
   REGEN.add(row);rDet(false);
   genKakao(s,kw).then(function(r){REGEN.delete(row);genApply(s,r,kw);genShow(row)})
     .catch(function(e){REGEN.delete(row);genFail(row,e);T(s.name+' 다시 쓰기 실패: '+errKo(e));genShow(row)});
@@ -1560,23 +1595,28 @@ function wqShow(){
 
 // ═══ 메시지 저장 줄 (글·복사완료·키워드) ═══
 // 누른 순서대로 하나씩 서버에 보낸다. 인터넷이 끊기면 폰에 남겨 두고(앱을 꺼도 남음) 연결되면 이어서 보낸다
-// 한 건: {a:할 일, row, n:이름, v:글} 또는 {a:'saveKeywords', u:[{row,n,kw}]}, t = 보내 본 횟수
-var OUT=[],OUT_ON=false,OUT_BAD=false,OUT_TM=null;
+// 한 건: {a:할 일, row, n:이름, v:글, kw:그 글을 만든 키워드(새 글일 때만), b:그때 서버에 있던 글}, t = 보내 본 횟수, s = 글은 갔고 키워드만 남음
+// SRV: 서버에 저장돼 있는 글
+var SRV={},OUT=[],OUT_ON=false,OUT_BAD=false,OUT_TM=null;
 function outKey(){return 'sori_out_'+(IS_TEST?'t':'m')}
 function outKeep(){try{if(OUT.length)localStorage.setItem(outKey(),JSON.stringify(OUT));else localStorage.removeItem(outKey())}catch(e){}}
 function outStu(row,n){return S.concat(RET).find(function(s){return s.row===row&&(n===undefined||s.name===n)})}
-function outPut(a,row,v){ // saveKeywords면 row 자리에 학생 목록
-  if(a==='saveKeywords')OUT.push({a:a,u:row.map(function(s){return{row:s.row,n:s.name,kw:KW[s.row]||''}})});
-  else{
-    var last=null,s=outStu(row);OUT.forEach(function(o){if(o.row===row)last=o});
-    // 아직 한 번도 안 보낸 같은 학생의 저장은 새것으로 바꿔 둔다
-    if(last&&!last.t&&last.a==='saveMessage'&&a!=='undoDone'){last.a=a;last.v=v}
-    else if(last&&!last.t&&last.a==='markDone'&&a==='undoDone')last.a='saveMessage';
-    else OUT.push({a:a,row:row,n:s?s.name:'',v:v});
-  }
+function outPut(a,row,v,kw){
+  var last=null,s=outStu(row);OUT.forEach(function(o){if(o.row===row)last=o});
+  // 아직 한 번도 안 보낸 같은 학생의 저장은 새것으로 바꿔 둔다
+  if(last&&!last.t&&last.a==='saveMessage'&&a!=='undoDone'){last.a=a;last.v=v;if(kw!==undefined)last.kw=kw}
+  else if(last&&!last.t&&last.a==='markDone'&&a==='undoDone')last.a='saveMessage';
+  else OUT.push({a:a,row:row,n:s?s.name:'',v:v,kw:kw,b:SRV[row]});
   outKeep();outRun();
 }
-function outBody(o){return o.u?{updates:o.u.map(function(x){return{row:x.row,kw:x.kw}})}:o.a==='undoDone'?{row:o.row}:{row:o.row,text:o.v}}
+function outBody(o){return o.a==='undoDone'?{row:o.row}:{row:o.row,text:o.v}}
+// 글을 먼저, 그 글을 만든 키워드를 바로 뒤에
+function outSend(o){
+  return(o.s?Promise.resolve():outNeed(o).then(function(go){return go?apiPost(o.a,outBody(o),true):true}).then(function(){
+    if(o.v!==undefined)SRV[o.row]=o.v;
+    o.s=1;outKeep();
+  })).then(function(){return o.kw===undefined?true:apiPost('saveKeywords',{updates:[{row:o.row,kw:o.kw}]},true)});
+}
 // 다시 보내는 복사완료·되돌리기는 두 번 적히면 안 된다 (지난번 답만 못 받았을 수 있음) → 서버가 이미 그렇게 돼 있으면 안 보낸다
 function outNeed(o){
   if(o.t<2||o.a!=='markDone'&&o.a!=='undoDone')return Promise.resolve(true);
@@ -1591,17 +1631,33 @@ function outRun(){
   var o=OUT[0];OUT_ON=true;clearTimeout(OUT_TM);o.t=(o.t||0)+1;outKeep();
   function next(){OUT_ON=false;OUT.shift();outKeep()}
   var slow=genWait(40000).then(function(){throw new TypeError('Failed to fetch')}); // 답이 안 오는 요청에 줄 전체가 막히지 않게
-  Promise.race([outNeed(o).then(function(go){return go?apiPost(o.a,outBody(o),true):true}),slow]).then(function(){
-    next();
+  Promise.race([outSend(o),slow]).then(function(){
+    next();if(!(detOn(o.row)&&document.getElementById('msgbox')))edDrop(o.row);
     if(OUT_BAD&&!OUT.length){OUT_BAD=false;T('밀린 저장을 마쳤어요')}
     wqShow();outRun();
   },function(e){
     var net=e instanceof TypeError||e instanceof SyntaxError||e.message==='LOCKED';
-    if(!net&&o.t>=3){next();if(!OUT.length)OUT_BAD=false;wqShow();T((o.n||o.u[0].n)+' 저장 실패: '+errKo(e));outRun();return} // 서버가 계속 거절
+    if(!net&&o.t>=3){ // 서버가 계속 거절
+      next();if(!OUT.length)OUT_BAD=false;wqShow();outFail(o);
+      T(o.n+(o.s?' 키워드':o.a==='saveMessage'?' 글':o.a==='markDone'?' 복사완료':' 되돌리기')+' 저장 실패: '+errKo(e));outRun();return;
+    }
     OUT_ON=false;
-    if(!OUT_BAD){OUT_BAD=true;T('아직 저장하지 못했어요. 인터넷이 되면 다시 보낼게요')}
-    wqShow();OUT_TM=setTimeout(outRun,15000);
+    if(!OUT_BAD){OUT_BAD=true;T('아직 저장하지 못했어요. '+(e instanceof TypeError?'인터넷이 되면':'잠시 뒤')+' 다시 보낼게요')}
+    wqShow();OUT_TM=setTimeout(outRun,net?15000:3000);
   });
+}
+// 서버가 끝내 받지 않은 저장: 복사완료·되돌리기는 화면도 서버대로 돌려놓고, 글은 폰에 남겨 다음에 켤 때 다시 보낸다
+function outFail(o){
+  if(o.s||!outStu(o.row,o.n))return;
+  function left(f){return OUT.some(function(p){return p.row===o.row&&f(p)})}
+  if(o.a==='undoDone'){if(!left(function(p){return p.a==='markDone'}))DONE.add(o.row)}
+  else{
+    var i=OUT.findIndex(function(p){return p.row===o.row});
+    if(o.a==='markDone'&&i>=0&&OUT[i].a==='undoDone'){OUT.splice(i,1);outKeep()} // 완료가 안 됐으니 되돌릴 것도 없다
+    if(o.a==='markDone'&&!left(function(p){return p.a==='markDone'}))DONE.delete(o.row);
+    if(!left(function(p){return p.v!==undefined}))edPut(o.row,MSG[o.row]||'',SRV[o.row]||'',o.kw);
+  }
+  kwKeep();genShow(o.row);
 }
 // 앞에 세워 둔 저장이 모두 간 뒤에 (못 가면 실패)
 function outFlush(){
@@ -1613,14 +1669,27 @@ function outFlush(){
 // 앱을 켤 때: 못 보낸 것을 화면에 먼저 반영한다. 줄과 이름이 맞는 것만
 function outLoad(){
   if(!OUT.length)try{OUT=JSON.parse(localStorage.getItem(outKey()))||[]}catch(e){OUT=[]}
-  OUT=OUT.filter(function(o){
-    if(o.u)return(o.u=o.u.filter(function(x){return outStu(x.row,x.n)})).length;
-    return outStu(o.row,o.n);
-  });
+  // 예전 앱이 남긴 {a:'saveKeywords', u:[{row,n,kw}]}: 뒤에 그 학생의 글이 있으면 글에 붙이고, 없으면 적어 둔 키워드로만 둔다
+  OUT.forEach(function(o,i){(o.u||[]).forEach(function(x){
+    var m=OUT.slice(i+1).find(function(p){return p.row===x.row&&p.v!==undefined});
+    if(m){if(m.kw===undefined)m.kw=x.kw}
+    else if(x.kw&&!DONE.has(x.row)&&S.some(function(s){return s.row===x.row&&s.name===x.n}))KW[x.row]=x.kw;
+  })});
+  OUT=OUT.filter(function(o){return!o.u&&outStu(o.row,o.n)});
+  // 서버 글이 이 폰이 알던 글도, 보내려던 글도 아니면 다른 곳에서 바꾼 것 → 폰에 남은 옛 저장으로 덮지 않는다
+  var skip={};
   OUT.forEach(function(o){
-    if(o.u){o.u.forEach(function(x){PrevKW[x.row]=x.kw;if(MSG[x.row])KW[x.row]=GENKW[x.row]=x.kw});return}
+    var r=o.row;if(SRV[r]===undefined||skip[r])return;
+    var q=OUT.filter(function(p){return p.row===r});
+    if(q.every(function(p){return p.b!==undefined&&!sameMsg(p.b,SRV[r])&&!(p.v!==undefined&&sameMsg(p.v,SRV[r]))}))skip[r]=o.n;
+  });
+  OUT=OUT.filter(function(o){return!skip[o.row]});
+  var sk=Object.keys(skip);if(sk.length)T(skip[sk[0]]+(sk.length>1?' 외 '+(sk.length-1)+'명':'')+' 글이 다른 곳에서 바뀌어 그 글로 보여 드려요');
+  OUT.forEach(function(o){
     if(o.a==='undoDone'){DONE.delete(o.row);return}
-    MSG[o.row]=o.v;FAIL.delete(o.row);if(!KW[o.row])KW[o.row]=GENKW[o.row]=PrevKW[o.row]||'';
+    MSG[o.row]=o.v;FAIL.delete(o.row);
+    if(o.kw!==undefined)KW[o.row]=GENKW[o.row]=PrevKW[o.row]=o.kw;
+    else if(!KW[o.row])KW[o.row]=GENKW[o.row]=PrevKW[o.row]||'';
     if(o.a==='markDone')DONE.add(o.row);
   });
   outKeep();
@@ -2138,7 +2207,7 @@ function stuFind(name){
   for(var i=0;i<RET.length;i++)if(RET[i].name===name)return RET[i];
   return null;
 }
-function stuAdopt(s){if(s.kw)KW[s.row]=s.kw;PrevKW[s.row]=s.prevKw||'';if(s.msg){MSG[s.row]=s.msg;GENKW[s.row]=s.kw||'';if(/^\[실패: /.test(s.msg))FAIL.add(s.row)}if(s.done)DONE.add(s.row)}
+function stuAdopt(s){SRV[s.row]=s.msg||'';if(s.kw)KW[s.row]=s.kw;PrevKW[s.row]=s.prevKw||'';if(s.msg){MSG[s.row]=s.msg;GENKW[s.row]=s.kw||'';if(/^\[실패: /.test(s.msg))FAIL.add(s.row)}if(s.done)DONE.add(s.row)}
 function stuFeeNum(t){var n=parseInt(String(t||'').replace(/,/g,''),10);return isNaN(n)?0:n}
 function stuRefresh(){if(VIEW==='ledger')ldgLoad(true);else if(VIEW==='students')rStudents()}
 // 레벨 색: 기초 → 초급 → 중급 → 고급 (요약 막대와 줄 앞 네모가 같은 색). 그 밖의 레벨은 -1(회색)
