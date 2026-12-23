@@ -639,11 +639,12 @@ function init(){
     data=data||[];
     S=data.filter(function(s){return!s.retired});
     RET=data.filter(function(s){return s.retired});
-    S.forEach(stuAdopt);
-    outLoad();edLoad();kwDraftLoad();
+    S.forEach(stuAdopt);RET.forEach(function(s){SRV[s.row]=s.msg||''});
+    lostLoad();outLoad();edLoad();kwDraftLoad();
     if(!document.getElementById('splash'))viewAnim('v-fade');
     rInput();outRun();
     splashOff();
+    lostTell();
     checkFirstRun();
   }).catch(function(e){
     splashOff();
@@ -783,7 +784,7 @@ function kwPastToggle(row){
   var el=document.getElementById('kwPast'),b=document.getElementById('kwPastB'),s=S.find(function(x){return x.row===row});
   if(!el||!s)return;
   if(el.innerHTML){el.innerHTML='';if(b)b.textContent='지난 글 보기';return}
-  el.innerHTML=pastList(s).map(function(x){return '<div class="past-item">'+(x.label?'<div class="past-label">'+esc(x.label)+'</div>':'')+'<div class="past-text">'+esc(x.text)+'</div></div>'}).join('');
+  el.innerHTML=pastHtml(s);
   if(b)b.textContent='지난 글 닫기';
 }
 function kwSave(row){
@@ -1052,15 +1053,23 @@ function pastList(s){
     if(!t||t===cur||seen[t])return;seen[t]=1;
     out.push({label:m?m[1]+'년 '+parseInt(m[2],10)+'월':'',text:t});
   });
+  (LOST[s.row]||[]).slice().reverse().forEach(function(x,i,a){
+    var t=x.v.trim();if(t===cur||seen[t])return;seen[t]=1;
+    out.unshift({label:x.o?'다른 곳에서 쓴 글':'이 폰에서 쓴 글',text:t,i:a.length-1-i});
+  });
   var pm=(s.prevMsg||'').trim();
   if(pm&&pm!==cur&&!seen[pm])out.unshift({label:s.prevSent?'지난번':'지난번 (복사 안 함)',text:pm});
   return out;
+}
+function pastHtml(s){
+  return pastList(s).map(function(x){return '<div class="past-item">'+(x.label?'<div class="past-label">'+esc(x.label)+'</div>':'')+'<div class="past-text">'+esc(x.text)+'</div>'+
+    (x.i===undefined?'':'<button type="button" class="btn btn-y" style="margin-top:10px" onclick="lostUse('+s.row+','+x.i+')">이 글로 바꾸기</button>')+'</div>'}).join('');
 }
 function pastOpen(row){
   var s=S.find(function(x){return x.row===row});if(!s)return;
   var l=pastList(s);if(!l.length){T('지난 글이 없어요');return}
   showModal('<div class="modal-title">'+esc(s.name)+' 지난 글</div>'+
-    l.map(function(x){return '<div class="past-item">'+(x.label?'<div class="past-label">'+esc(x.label)+'</div>':'')+'<div class="past-text">'+esc(x.text)+'</div></div>'}).join('')+
+    pastHtml(s)+
     '<div class="modal-btns"><button class="btn btn-d" onclick="closeModal()">닫기</button></div>');
 }
 
@@ -1371,7 +1380,7 @@ function edLoad(){
   Object.keys(a).forEach(function(k){
     var d=a[k],row=+k,cur=FAIL.has(row)?'':MSG[row]||'';
     if(DONE.has(row)||!S.some(function(s){return s.row===row&&s.name===d.n})||!d.v.trim()||sameMsg(cur,d.v))return;
-    if(!d.b.some(function(x){return sameMsg(x,cur)}))return; // 그 사이 다른 글로 바뀌었으면 덮지 않는다
+    if(!d.b.some(function(x){return sameMsg(x,cur)})){lostPut(row,d.v,d.kw,false);LOST_NEW.push(row);return} // 그 사이 다른 글로 바뀌었으면 덮지 않는다
     MSG[row]=d.v;FAIL.delete(row);SEEN.add(row);
     if(d.kw!==undefined)KW[row]=GENKW[row]=PrevKW[row]=d.kw;
     outPut('saveMessage',row,d.v,d.kw);
@@ -1542,9 +1551,14 @@ function doCopy(row){
     if(!detOn(row))return;
     var gl=S.filter(function(x){return MSG[x.row]&&!FAIL.has(x.row)});
     var p=gl.findIndex(function(x){return x.row===row});
-    var nextPending=gl.slice(p+1).find(function(x){return!DONE.has(x.row)});
+    // 뒤에 없으면 앞에 남은 학생으로
+    var nextPending=gl.slice(p+1).concat(gl.slice(0,p)).find(function(x){return!DONE.has(x.row)});
     if(nextPending){CI=S.findIndex(function(x){return x.row===nextPending.row});rDet(true);window.scrollTo(0,0);T(s.name+' 글 복사했어요')}
-    else{T('모든 메시지 복사 완료!');setTimeout(function(){if(detOn(row)&&DONE.has(row)&&!MODAL_ID)rInput()},1200)} // 그 사이에 다른 데로 갔으면 끌고 오지 않는다
+    else{
+      // 아직 못 만들었거나 실패한 학생이 남아 있으면 완료라고 하지 않는다
+      var left=S.some(function(x){return!DONE.has(x.row)&&((KW[x.row]||'').trim()||MSG[x.row])});
+      T(left?s.name+' 글 복사했어요':'모든 메시지 복사 완료!');setTimeout(function(){if(detOn(row)&&DONE.has(row)&&!MODAL_ID)rInput()},1200);
+    } // 그 사이에 다른 데로 갔으면 끌고 오지 않는다
   });
 }
 
@@ -1614,13 +1628,19 @@ function outPut(a,row,v,kw){
   else OUT.push({a:a,row:row,n:s?s.name:'',v:v,kw:kw,b:outKnown(row)});
   outKeep();outRun();
 }
-function outBody(o){return o.a==='undoDone'?{row:o.row}:{row:o.row,text:o.v}}
+// name·base: 새 서버는 시트의 글이 base(이 폰이 아는 글)에 없으면 저장하지 않고 {clash:시트 내용}을 준다. 예전 서버는 무시하고 그대로 저장한다
+function outBody(o){
+  var b={row:o.row,name:o.n};if(o.a!=='undoDone')b.text=o.v;
+  if(Array.isArray(o.b))b.base=o.b.filter(function(x,i){return o.b.indexOf(x)===i}).slice(-8);
+  return b;
+}
 // 글을 먼저, 그 글을 만든 키워드를 바로 뒤에
 function outSend(o){
-  return(o.s?Promise.resolve():outNeed(o).then(function(go){return go?apiPost(o.a,outBody(o),true):true}).then(function(){
+  return(o.s?Promise.resolve():outNeed(o).then(function(go){return go?apiPost(o.a,outBody(o),true):true}).then(function(d){
+    if(d&&d.clash){o.x=d.clash;return}
     if(o.v!==undefined){SRV[o.row]=o.v;OUT.forEach(function(p){if(p!==o&&p.row===o.row)p.b=outKnown(o.row)})}
     o.s=1;outKeep();
-  })).then(function(){return o.kw===undefined?true:apiPost('saveKeywords',{updates:[{row:o.row,kw:o.kw}]},true)});
+  })).then(function(){return o.x||o.kw===undefined?true:apiPost('saveKeywords',{updates:[{row:o.row,name:o.n,kw:o.kw}]},true)});
 }
 // 다시 보내는 복사완료·되돌리기는 두 번 적히면 안 된다 (지난번 답만 못 받았을 수 있음) → 서버가 이미 그렇게 돼 있으면 안 보낸다
 function outNeed(o){
@@ -1639,6 +1659,7 @@ function outRun(){
   Promise.race([outSend(o),slow]).then(function(){
     next();if(!(detOn(o.row)&&document.getElementById('msgbox')))edDrop(o.row);
     if(OUT_BAD&&!OUT.length){OUT_BAD=false;T('밀린 저장을 마쳤어요')}
+    if(o.x)outClash(o);
     wqShow();outRun();
   },function(e){
     var net=e instanceof TypeError||e instanceof SyntaxError||e.message==='LOCKED';
@@ -1660,9 +1681,73 @@ function outFail(o){
     var i=OUT.findIndex(function(p){return p.row===o.row});
     if(o.a==='markDone'&&i>=0&&OUT[i].a==='undoDone'){OUT.splice(i,1);outKeep()} // 완료가 안 됐으니 되돌릴 것도 없다
     if(o.a==='markDone'&&!left(function(p){return p.a==='markDone'}))DONE.delete(o.row);
-    if(!left(function(p){return p.v!==undefined}))edPut(o.row,MSG[o.row]||'',SRV[o.row]||'',o.kw);
+    if(!left(function(p){return p.v!==undefined}))edPut(o.row,MSG[o.row]||'',o.v,o.kw);
   }
   kwKeep();genShow(o.row);
+}
+// 다른 폰이나 시트에서 바뀐 글이라 서버가 안 받음 → 화면을 서버 글로 맞추고, 내 글은 '지난 글'에 남긴다 (알림의 되돌리기로 바로 내 글로)
+function outClash(o){
+  var d=o.x,row=o.row,s=outStu(row,o.n),v=o.v,kw=o.kw,was=DONE.has(row);
+  OUT.forEach(function(p){if(p.row===row){if(p.v!==undefined)v=p.v;if(p.kw!==undefined)kw=p.kw}});
+  OUT=OUT.filter(function(p){return p.row!==row});outKeep();
+  if(!s)return;
+  if(v===undefined)v=MSG[row]||'';
+  SRV[row]=d.msg;
+  var b=detOn(row)&&document.getElementById('msgbox');
+  if(b){ // 지금 고치는 중이면 적던 글은 그대로 두고, 저쪽 글을 남긴다
+    b._was=null;GENKW[row]=d.kw||'';edPut(row,b.value,d.msg,kw);
+    if(d.msg&&!sameMsg(d.msg,b.value)){lostPut(row,d.msg,d.kw,d.done,true);T(s.name+' 글이 다른 곳에서도 바뀌어 지난 글에 남겨 뒀어요')}
+    return;
+  }
+  var nk=kwNew(row);
+  FAIL.delete(row);SEEN.delete(row);SHORT[row]=false;PrevKW[row]=d.kw||'';
+  if(kw===undefined)kw=GENKW[row];
+  if(d.msg){MSG[row]=d.msg;GENKW[row]=d.kw||'';KW[row]=nk===undefined?GENKW[row]:nk}
+  else{delete MSG[row];delete GENKW[row]}
+  if(d.done)DONE.add(row);else DONE.delete(row);
+  kwKeep();
+  if(detOn(row)&&!d.msg)rInput();else genShow(row);
+  if(v.trim()&&!sameMsg(v,d.msg)){lostPut(row,v,kw,was);LOST_NEW.push(row);lostTell()}
+}
+// 저장하지 못하고 밀려난 글. 학생의 '지난 글'에서 다시 쓸 수 있다
+// LOST[줄]=[{n:이름, v:글, kw, d:복사완료였는지, o:다른 곳에서 쓴 글인지, t:때}]  LOST_NEW: 이번에 알려 줄 줄
+var LOST={},LOST_NEW=[];
+function lostKey(){return 'sori_lost_'+(IS_TEST?'t':'m')}
+function lostKeep(){try{if(Object.keys(LOST).length)localStorage.setItem(lostKey(),JSON.stringify(LOST));else localStorage.removeItem(lostKey())}catch(e){}}
+function lostLoad(){
+  var a={};try{a=JSON.parse(localStorage.getItem(lostKey()))||{}}catch(e){}
+  LOST={};
+  Object.keys(a).forEach(function(k){
+    var l=a[k].filter(function(x){return outStu(+k,x.n)&&Date.now()-x.t<60*864e5}); // 두 달 지나면 치운다
+    if(l.length)LOST[k]=l;
+  });
+  lostKeep();
+}
+function lostPut(row,v,kw,d,o){
+  var s=outStu(row);if(!s||!String(v||'').trim())return;
+  LOST[row]=[{n:s.name,v:v,kw:kw,d:d?1:0,o:o?1:0,t:Date.now()}].concat((LOST[row]||[]).filter(function(x){return!sameMsg(x.v,v)})).slice(0,5);
+  lostKeep();
+}
+function lostTell(){
+  var a=LOST_NEW.filter(function(r,i){return LOST[r]&&LOST_NEW.indexOf(r)===i});LOST_NEW=[];
+  if(!a.length)return;
+  T(LOST[a[0]][0].n+(a.length>1?' 외 '+(a.length-1)+'명':'')+' 글이 다른 곳에서 바뀌었어요',function(){a.forEach(function(r){lostUse(r,0)})});
+}
+// 남겨 둔 글을 다시 쓴다. 지금 글은 대신 남겨 둔다
+function lostUse(row,i){
+  var x=(LOST[row]||[])[i],cur;if(!x)return;
+  if(MODAL_ID)modalAway();
+  if(detOn(row))editSave();
+  cur=FAIL.has(row)?'':MSG[row]||'';
+  LOST[row].splice(i,1);if(!LOST[row].length)delete LOST[row];
+  if(cur.trim())lostPut(row,cur,GENKW[row],DONE.has(row),!x.o);
+  lostKeep();
+  if(DONE.has(row)&&!x.d){DONE.delete(row);outPut('undoDone',row)}
+  MSG[row]=x.v;FAIL.delete(row);SEEN.add(row);SHORT[row]=false;
+  if(x.kw)KW[row]=GENKW[row]=x.kw;
+  if(x.d)DONE.add(row);
+  outPut(x.d?'markDone':'saveMessage',row,x.v,x.kw||undefined);kwKeep();
+  if(detOn(row))rDet(false);else genShow(row);
 }
 // 앞에 세워 둔 저장이 모두 간 뒤에 (못 가면 실패)
 function outFlush(){
@@ -1688,8 +1773,11 @@ function outLoad(){
     var q=OUT.filter(function(p){return p.row===r});
     if(q.every(function(p){return Array.isArray(p.b)&&!p.b.some(function(x){return sameMsg(x,SRV[r])})&&!(p.v!==undefined&&sameMsg(p.v,SRV[r]))}))skip[r]=o.n;
   });
+  Object.keys(skip).forEach(function(k){
+    var v,kw,d=false;OUT.forEach(function(o){if(o.row!==+k)return;if(o.v!==undefined)v=o.v;if(o.kw!==undefined)kw=o.kw;d=o.a==='markDone'});
+    if(v!==undefined){lostPut(+k,v,kw,d);LOST_NEW.push(+k)}
+  });
   OUT=OUT.filter(function(o){return!skip[o.row]});
-  var sk=Object.keys(skip);if(sk.length)T(skip[sk[0]]+(sk.length>1?' 외 '+(sk.length-1)+'명':'')+' 글이 다른 곳에서 바뀌어 그 글로 보여 드려요');
   OUT.forEach(function(o){
     if(o.a==='undoDone'){DONE.delete(o.row);return}
     MSG[o.row]=o.v;FAIL.delete(o.row);
@@ -1762,7 +1850,7 @@ function checkFirstRun(){
 // ═══ 수납 현황표 (종이 양식) ═══
 // 기본은 전월·이번 달 두 칸. 월 제목(또는 "6개월 보기")을 누르면 6개월로 펼쳐진다.
 // 안 낸 칸은 두 번 누르면 오늘 날짜로 납부 (한 번 누르면 적힐 날짜가 흐리게 보인다). 낸 칸을 누르면 납부일·메모 창. 이름 줄을 누르면 원생 정보 수정.
-var LDG={y:new Date().getFullYear(),m:new Date().getMonth()+1,wide:false,Y:{},at:{},busy:{},rows:[],saving:{},ver:{},swiped:0,lastDate:'',err:'',anim:'',pop:'',tap:null,hit:null,down:false};
+var LDG={y:new Date().getFullYear(),m:new Date().getMonth()+1,wide:false,Y:{},at:{},busy:{},rows:[],saving:{},saved:{},known:{},ver:{},swiped:0,lastDate:'',err:'',anim:'',pop:'',tap:null,hit:null,down:false};
 var RET=[]; // 퇴원 원생 (복원용)
 var LDG_METHODS=['카드','현금','앱','현영','계좌'];
 
@@ -1853,14 +1941,14 @@ function ldgLoad(force){
 function ldgFetchYear(y){
   if(LDG.busy[y])return;
   LDG.busy[y]=true;
-  var gen=STU_GEN;
+  var gen=STU_GEN,t0=Date.now();
   apiGet('loadPaymentYear',{year:y}).then(function(d){
     LDG.busy[y]=false;
     // 받는 사이에 원생 정보를 고쳤으면 옛 내용일 수 있다 → 버리고, 저장이 끝난 뒤 다시 받는다
     if(STU_BUSY||gen!==STU_GEN){if(!STU_BUSY&&VIEW==='ledger')ldgFetchYear(y);return}
     LDG.at[y]=Date.now();
     var first=!LDG.Y[y];
-    ldgKeepSaving(y,d);
+    ldgKeepSaving(y,d,t0);
     LDG.Y[y]=d;ldgWriteCache(y);
     if(VIEW!=='ledger'||ldgYears().indexOf(y)<0)return;
     LDG.err='';if(first)LDG.fresh=y;
@@ -1873,9 +1961,12 @@ function ldgFetchYear(y){
   });
 }
 // 저장 중인 칸은 방금 받은 내용 대신 화면 값을 유지
-function ldgKeepSaving(y,d){
-  Object.keys(LDG.saving).forEach(function(k){
-    var v=LDG.saving[k];if(v.y!==y)return;
+// 받아 오는 사이에 저장이 끝난 칸(saved)도 화면 것을 그대로 둔다 (받아 온 것은 저장 전 모습일 수 있다)
+function ldgSaved(c){LDG.saved[c.key]={name:c.name,y:c.y,m:c.m,t:Date.now()};delete LDG.saving[c.key]}
+function ldgKeepSaving(y,d,t0){
+  Object.keys(LDG.saved).forEach(function(k){if(LDG.saved[k].y===y&&LDG.saved[k].t<t0)delete LDG.saved[k]});
+  Object.keys(LDG.saving).concat(Object.keys(LDG.saved)).forEach(function(k){
+    var v=LDG.saving[k]||LDG.saved[k];if(v.y!==y)return;
     var o=ldgStu(y,v.name),n=null;
     d.students.forEach(function(s){if(s.name===v.name)n=s});
     if(!o||!n)return;
@@ -2138,6 +2229,8 @@ function ldgApply(name,y,m,paid,date,memo,undoable){
   if(!next.paid&&!next.memo)delete s.months[m];else s.months[m]=next;
   if(next.paid){if(undoable)LDG.lastDate=next.date;if(!was.paid)LDG.pop=key}
   var ver=LDG.ver[key]=(LDG.ver[key]||0)+1;
+  // known: 서버에 있을 수 있는 이 칸의 모습들 (저장이 가는 중에 또 고치면 쌓인다)
+  var base=LDG.known[key]=(LDG.saving[key]&&LDG.known[key]||[]).concat([was]);
   LDG.saving[key]={name:name,y:y,m:m};
   if(VIEW==='ledger')ldgRender();
   if(undoable){
@@ -2145,9 +2238,22 @@ function ldgApply(name,y,m,paid,date,memo,undoable){
       ldgSave(name,y,m,was.paid,was.date,was.memo);T('되돌렸어요');
     });
   }
-  return {key:key,ver:ver,prev:prev,next:next,name:name,y:y,m:m};
+  return {key:key,ver:ver,prev:prev,next:next,base:base,name:name,y:y,m:m};
 }
-function ldgCellBody(c){return {year:c.y,month:c.m,name:c.name,paid:c.next.paid,date:c.next.date,memo:c.next.memo}}
+function ldgCellBody(c){return {year:c.y,month:c.m,name:c.name,paid:c.next.paid,date:c.next.date,memo:c.next.memo,base:c.base}}
+// 다른 폰이나 장부에서 바뀐 칸이라 서버가 안 받음: 화면을 서버 것으로 맞추고, 되돌리기를 누르면 내 것으로 다시 저장
+function ldgClash(a){ // a = [[보낸 칸, 서버에 있는 모습]]
+  a=a.filter(function(x){return LDG.ver[x[0].key]===x[0].ver});if(!a.length)return;
+  a.forEach(function(x){
+    var c=x[0],v=x[1],s=ldgStu(c.y,c.name);ldgSaved(c);if(!s)return;
+    if(v.paid||v.memo)s.months[c.m]={paid:!!v.paid,date:v.date||'',memo:v.memo||''};else delete s.months[c.m];
+    ldgWriteCache(c.y);
+  });
+  if(VIEW==='ledger')ldgRender();
+  T(ldgWho(a.map(function(x){return x[0]}))+'이 다른 곳에서 바뀌었어요',function(){
+    ldgSaveMany(a.map(function(x){var c=x[0];return{name:c.name,y:c.y,m:c.m,paid:c.next.paid,date:c.next.date,memo:c.next.memo}}));T('되돌렸어요');
+  });
+}
 function ldgWho(cs){return cs[0].name+' '+cs[0].m+'월'+(cs.length>1?' 외 '+(cs.length-1)+'칸':'')}
 // 저장 실패: 그 칸을 저장 전 모습으로 (그 사이 같은 칸을 또 고쳤으면 건드리지 않는다 → 마지막 저장이 정리한다)
 function ldgRevert(c){
@@ -2160,9 +2266,10 @@ function ldgSave(name,y,m,paid,date,memo,undoable){
   var c=ldgApply(name,y,m,paid,date,memo,undoable);if(!c)return;
   return wq(name,function(){
     return apiPost('savePaymentCell',ldgCellBody(c),true);
-  }).then(function(){
+  }).then(function(r){
+    if(r&&r.clash){ldgClash([[c,r.clash]]);return}
     if(LDG.ver[c.key]!==c.ver)return;
-    delete LDG.saving[c.key];ldgWriteCache(y);
+    ldgSaved(c);ldgWriteCache(y);
   }).catch(function(e){
     T(ldgWho([c])+' 저장 실패: '+errKo(e));
     if(LDG.ver[c.key]!==c.ver)return;
@@ -2178,19 +2285,21 @@ function ldgSaveMany(cells){
   if(!cs.length)return;
   function settle(){
     var ys=[];
-    cs.forEach(function(c){if(LDG.ver[c.key]===c.ver){delete LDG.saving[c.key];if(ys.indexOf(c.y)<0)ys.push(c.y)}});
+    cs.forEach(function(c){if(LDG.ver[c.key]===c.ver){if(LDG.saving[c.key])ldgSaved(c);if(ys.indexOf(c.y)<0)ys.push(c.y)}});
     ys.forEach(function(y){ldgWriteCache(y)});
   }
   function oneByOne(){ // 세 줄로 나눠 차례로. 실패한 칸만 되돌린다
-    var g=[],bad=[];
+    var g=[],bad=[],cl=[];
     cs.forEach(function(c,i){
-      g[i%3]=(g[i%3]||Promise.resolve()).then(function(){return apiPost('savePaymentCell',ldgCellBody(c),true)}).catch(function(){bad.push(c);ldgRevert(c)});
+      g[i%3]=(g[i%3]||Promise.resolve()).then(function(){return apiPost('savePaymentCell',ldgCellBody(c),true)}).then(function(r){if(r&&r.clash)cl.push([c,r.clash])}).catch(function(){bad.push(c);ldgRevert(c)});
     });
-    return Promise.all(g).then(function(){if(bad.length){T(ldgWho(bad)+' 저장 실패');if(VIEW==='ledger')ldgRender()}});
+    return Promise.all(g).then(function(){ldgClash(cl);if(bad.length){T(ldgWho(bad)+' 저장 실패');if(VIEW==='ledger')ldgRender()}});
   }
   var send=Promise.all(names.map(function(n){return WQ[n]||Promise.resolve()})).then(function(){
     if(LDG.noBatch)return oneByOne();
-    return apiPost('savePaymentCells',{cells:cs.map(ldgCellBody)},true).catch(function(e){
+    return apiPost('savePaymentCells',{cells:cs.map(ldgCellBody)},true).then(function(r){
+      if(r&&r.clash)ldgClash(r.clash.map(function(v){return[cs.find(function(c){return c.name===v.name&&c.y===v.year&&c.m===v.month}),v]}).filter(function(x){return x[0]}));
+    }).catch(function(e){
       if(!/Unknown action/.test(e.message))throw e;
       LDG.noBatch=true;return oneByOne();
     });
@@ -2436,7 +2545,11 @@ function stuResync(){
 // 원생 정보 저장: 화면 먼저, 서버는 뒤에서. 실패하면 원래대로 돌린다
 function stuCommit(orig,f){
   var p=stuFind(orig),before=stuSnap(orig);
-  var body={origName:orig,name:f.name,fee:f.fee,method:f.method,level:f.level,freq:f.freq,grade:f.grade,gender:f.gender,parentName:f.parentName,phone:f.phone};
+  // 바꾼 항목만 보낸다 (안 바꾼 항목까지 보내면 다른 폰에서 고친 것을 옛 값으로 덮는다)
+  var body={origName:orig,name:f.name};
+  ['fee','method','level','freq','grade','gender','parentName','phone'].forEach(function(k){
+    if(f[k]!==undefined&&String(f[k]==null?'':f[k])!==String(before[k]==null?'':before[k]))body[k]=f[k];
+  });
   if(p)body.row=p.row;
   stuApply(orig,f);
   STU_BUSY++;STU_GEN++;
@@ -2460,7 +2573,11 @@ function stuRetire(retired){var name=STU_ED;closeModal();if(name)stuSetRetired(n
 function stuMove(name,retired){
   var from=retired?S:RET,to=retired?RET:S;
   for(var k=from.length-1;k>=0;k--){
-    if(from[k].name===name){var x=from.splice(k,1)[0];x.retired=retired;to.push(x);if(!retired)stuAdopt(x)}
+    if(from[k].name===name){
+      var x=from.splice(k,1)[0],sv=SRV[x.row];x.retired=retired;to.push(x);
+      if(retired){x.msg=FAIL.has(x.row)?'':MSG[x.row]||'';x.kw=GENKW[x.row]||'';x.done=DONE.has(x.row)} // 되돌리면 지금 글 그대로 돌아오게
+      else{stuAdopt(x);if(sv!==undefined)SRV[x.row]=sv}
+    }
   }
   S.sort(function(a,b){return a.row-b.row});RET.sort(function(a,b){return a.row-b.row});
   Object.keys(LDG.Y).forEach(function(y){var o=ldgStu(y,name);if(o){o.retired=retired;ldgWriteCache(y)}});
