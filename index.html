@@ -257,7 +257,9 @@ button.pill{cursor:pointer;transition:transform .12s}button.pill:active{transfor
 body[data-view=list] .tabbar,body[data-view=detail] .tabbar{display:none}
 body[data-view=input]{padding-bottom:180px}
 body[data-view=input] .fab-wrap,body[data-view=ledger] .fab-wrap{bottom:calc(60px + env(safe-area-inset-bottom));padding-bottom:12px}
-body[data-view=input] .toast,body[data-view=ledger] .toast{bottom:150px}
+body[data-view=input] .toast,body[data-view=ledger]:has(.fab-wrap) .toast{bottom:150px}
+/* 수납 현황은 아래에 큰 단추(일괄 수납)가 없으면 탭 줄 바로 위에 */
+body[data-view=ledger]:not(:has(.fab-wrap)) .toast{bottom:calc(72px + env(safe-area-inset-bottom))}
 body[data-view=ledger] .banner{display:none}
 body[data-view=ledger]{padding-bottom:90px}
 
@@ -1744,7 +1746,7 @@ function ldgEdit(i,y,m,memo){
   var s=LDG.rows[i];if(!s||!LDG.Y[y]||Date.now()-LDG.swiped<400)return;
   if(LDG.sel){ldgSelToggle(s.name,y,m);return}
   var c=ldgCell(y,m,s.name)||{},paid=!!c.paid,a='('+i+','+y+','+m+',',k=ldgKey(s.name,y,m),t=LDG.tap;
-  if(LDG.hit&&LDG.hit.k===k&&Date.now()-LDG.hit.t<600)return; // 방금 저장한 칸을 잇달아 누른 것
+  if(LDG.hit&&LDG.hit.k===k&&Date.now()-LDG.hit.t<250)return; // 방금 저장한 칸을 잇달아 누른 것
   if(!paid&&!memo&&!s.retired){
     if(!t||t.k!==k){ldgTapOn(s.name,y,m);return}
     clearTimeout(LDG_TM);LDG.tap=null;LDG.hit={k:k,t:Date.now()};

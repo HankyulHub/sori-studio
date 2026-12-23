@@ -82,7 +82,7 @@ textarea{resize:vertical;line-height:1.5;display:block}
 #calpick .sh,#mpick .sh{width:100%;max-width:480px;background:var(--card);border-radius:22px 22px 0 0;padding:20px 16px calc(16px + env(safe-area-inset-bottom))}
 #calpick b{display:block;font-size:18px;margin:0 4px 14px}#cpo{display:grid;gap:8px}
 #cpo button{display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 18px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:17px;font-weight:600;color:var(--ink)}
-#cpo small{font-size:14px;font-weight:500;color:var(--sub)}#cpo button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+#cpo button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 @media(min-width:861px){#calpick,#mpick{align-items:center}#calpick .sh,#mpick .sh{border-radius:18px}}
 #view{position:fixed;inset:0;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;color:#fff}
 #view img{max-width:100%;max-height:75dvh}
@@ -499,11 +499,10 @@ $("#manB").onchange=e=>{st.manB=e.target.checked;draw();fill();flush()};
 /* 종류 바꾸기 (내용은 종류마다 따로 남는다) */
 function go(k){if(!KINDS[k]||k===cur)return;flush();cur=k;put("cur",k);if(CAL.includes(k))put("cal",k);load();sel=null;draw();fill();flush()}
 const ICON={"xmas":"<path d=\"M12 3 7 10h3l-4 6h12l-4-6h3z\"/><path d=\"M12 16v4\"/>","award":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H5a3 3 0 0 0 3.5 4M16 6h3a3 3 0 0 1-3.5 4\"/><path d=\"M12 13v4M9 20h6\"/>","cal":"<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"2\"/><path d=\"M4 10h16M9 3v4M15 3v4\"/>"};
-/* 휴원 안내 고르기 창. 설날·추석은 고르면 나올 날짜를 옆에 보여 준다 */
-const holiday=k=>{const v=k===cur?null:saved(k),s=k===cur?st:v&&JSON.parse(v.st);return s&&!s.auto&&!stray(s,k)&&s.day2>=iso(new Date())?[s.day,s.day2]:upcoming(k)};
+/* 휴원 안내 고르기 창 */
 function calMenu(){const box=$("#cpo");box.textContent="";
  for(const[k,n]of[["seol","설날"],["chuseok","추석"],["summer","여름방학"],["winter","겨울방학"],["rest","임시 휴원"]]){const b=document.createElement("button");b.type="button";b.setAttribute("aria-pressed",k===cur);
-  const u=HD[k]?holiday(k):["",""],t=document.createElement("span");t.textContent=n;b.append(t);if(u[0]){const s=document.createElement("small");s.textContent=md(u[0])+(u[1]!==u[0]?" ~ "+md(u[1],u[0]):"");b.append(s)}
+  const t=document.createElement("span");t.textContent=n;b.append(t);
   b.onclick=()=>{$("#calpick").hidden=true;choose(k)};box.append(b)}
  $("#calpick").hidden=false}
 $("#calpick").onclick=e=>{if(e.target.id==="calpick")$("#calpick").hidden=true};
