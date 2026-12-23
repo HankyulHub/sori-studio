@@ -411,7 +411,7 @@ function pickDay(k){st.auto=false;st.man=false;
  else{st.manB=false;
   if(st.day===k&&(st.day2||k)===k){st.day=st.day2="";delete st.pick;hold=shown}
   else if(st.pick&&k>st.day){st.day2=k;delete st.pick}else{st.day=st.day2=k;st.pick=true;hold=shown}
-  view=null;st.back=st.day2?nextClass(st.day2):""}
+  view=null;st.back=st.day2?nextClass(st.day2):"";sel="date"}
  draw();fill();flush()}
 /* 옮긴 글이 포스터 밖으로 나가지 않게 되미는 만큼 */
 const inside=([x,y,w,h])=>{const f=(a,l,m)=>a<10?10-a:a+l>m-10?m-10-a-l:0;return[f(x,w,W),f(y,h,H)]};
@@ -442,6 +442,7 @@ function gap(id,it,b){
 const boxOf=id=>boxes[id]||gaps[id];
 
 function place(){
+ if(sel==="date"&&phone.matches&&MODE()==="range"&&!st.day&&!st.man)sel=null; // 폰: 고른 날이 없으면 적을 것도 없다 (빈 판 대신 고르는 단추들)
  if(DZ().cal&&calHead){const m=$("#calM").style;m.left=(calHead[0]-10)/W*100+"%";m.top=calHead[1]/H*100+"%";m.width=(calHead[2]+52)/W*100+"%";m.height=(calHead[3]+44)/H*100+"%"}
  const b=boxOf(sel),el=$("#sel");el.hidden=!b;
  $("#gaps").innerHTML=Object.keys(gaps).filter(k=>k!==sel).map(k=>{const q=gaps[k];return`<i style="left:${q[0]/W*100}%;top:${q[1]/H*100}%;width:${q[2]/W*100}%;height:${q[3]/H*100}%"></i>`}).join("");
@@ -471,7 +472,7 @@ function fill(){
  for(const id of["arc","t1","t2","date","place","body"])$("#i-"+id).value=st.items[id].text;
  const m=MODE(),R=m==="range",tx=m==="text",P=R&&phone.matches; // P: 폰의 휴원 안내는 글을 바로 고친다 (직접 적기 칸 없음)
  for(const k of["day","from","to","day2","back"])$("#"+k).value=st[k]||"";pvSync();
- $("#man").checked=!!st.man;$("#auto").hidden=!!st.man||tx||P;$("#manual").hidden=!st.man&&!tx&&!P;$("#c-man").hidden=tx||P;
+ $("#man").checked=!!st.man;$("#auto").hidden=!!st.man||tx||P;$("#manual").hidden=!st.man&&!tx&&!(P&&st.day); /* 날짜를 안 고른 휴원은 달력에서 고르게: 글 칸은 고른 뒤에 */$("#c-man").hidden=tx||P;
  $("#auto").classList.toggle("r",R);$("#calnav").hidden=!DZ().cal||!!st.man;$("#times").hidden=R;$("#until").hidden=!R;$("#l-day").textContent=R?"쉬는 첫날":"날짜";$("#l-date").textContent=tx?"부문":R?"쉬는 기간":"날짜와 시간";
  $("#manB").checked=!!st.manB;$("#autoB").hidden=!R||!!st.manB&&!P;$("#manualB").hidden=R&&!st.manB&&!P;$("#c-manB").hidden=!R||P;$("#l-place").textContent=R?"수업 시작 안내":tx?"교습소 이름":"장소";document.querySelector("label[for=i-arc]").textContent=tx?"콩쿨 이름":"위쪽 문구";document.querySelector("label[for=i-t1]").textContent=tx?"상 이름":"제목 첫째 줄";document.querySelector("label[for=i-t2]").textContent=tx?"학생 이름":"제목 둘째 줄";
  document.querySelectorAll(".ttl").forEach(e=>e.textContent=K().name);document.body.classList.toggle("iscal",!!DZ().cal);
@@ -598,25 +599,29 @@ async function big(){const d=DZ();if(d.bigSrc&&!d.big){const p=new Image();p.src
  const g0=g;g=q;BIG=true;try{render()}finally{g=g0;BIG=false;draw()}return P}
 async function save(name,h){
  flush();endPick();
- if(MODE()!=="text"&&!st.man&&!(st.day&&st.items.date.text.trim())){pick("date");return say("날짜를 먼저 넣어주세요.")}
+ if(MODE()==="range"&&!st.day&&!(st.man&&st.items.date.text.trim())){pick(null);return say("달력에서 쉬는 날을 눌러 주세요.")}
+ if(MODE()==="event"&&!st.man&&!(st.day&&st.items.date.text.trim())){pick("date");return say("날짜를 먼저 넣어주세요.")}
  {const id=Object.keys(st.items).find(k=>/○/.test(st.items[k].text));if(id){pick(id);return say("○로 비워 둔 곳을 채워주세요.")}}
  if(sel)pick(null);if(view){view=null;draw()}name=K().name.replace(/ /g,"")+"_"+name;let src=cv,cut=false,type="image/png";
- if(h==="A4"){spin(1);try{src=await big()}catch(e){spin(0);return say("인터넷이 안 돼서 인쇄용 사진을 못 받았어요.")}type="image/jpeg"}else if(h<H){const v=Object.values(boxes),top=Math.min(...v.map(b=>b[1])),bot=Math.max(...v.map(b=>b[1]+b[3]));
+ 
+ /* 폰에 따라 저장이 몇 초 걸린다: 빙글 표시가 먼저 그려진 뒤에 시작한다 */
+ spin(1);await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
+ if(h==="A4"){try{src=await big()}catch(e){spin(0);return say("인터넷이 안 돼서 인쇄용 사진을 못 받았어요.")}type="image/jpeg"}else if(h<H){const v=Object.values(boxes),top=Math.min(...v.map(b=>b[1])),bot=Math.max(...v.map(b=>b[1]+b[3]));
   cut=bot-top>h-40;const y=v.length?Math.min(H-h,Math.max(0,(top+bot)/2-h/2)):0;
   src=document.createElement("canvas");src.width=W;src.height=h;const q=src.getContext("2d");if(DZ().sides){cut=false;const t=document.createElement("canvas");t.width=W;t.height=H;textOnly(60);t.getContext("2d").drawImage(cv,0,0);draw();q.drawImage(DZ().pic,0,h-H,W,H);q.drawImage(t,W*.08,-39,W*.84,H*.84)}else if(DZ().band||DZ().full){cut=false;const t=document.createElement("canvas");t.width=W;t.height=H;textOnly();t.getContext("2d").drawImage(cv,0,0);draw();const s=h/H;ground(q,DZ(),s);q.drawImage(t,(W-W*s)/2,0,W*s,h)}else if(DZ().flat){cut=false;q.fillStyle=DZ().fill;q.fillRect(0,0,W,h);const w=W*h/H;q.drawImage(cv,(W-w)/2,0,w,h)}else q.drawImage(cv,0,-Math.round(y))}
- const blob=await new Promise(r=>src.toBlob(r,type,.95)),file=new File([blob],name,{type});spin(0);
+ const blob=await new Promise(r=>src.toBlob(r,type,.95)),file=new File([blob],name,{type});
  /* 소리마을 앱: 앱이 사진첩에 바로 저장 (앱 껍데기의 SoriSave) */
  const SB=window.SoriSave||(()=>{try{return parent!==window&&parent.SoriSave}catch(e){}})();
- if(SB){const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(blob)});let res="";try{res=SB.save(b64,name)}catch(e){}
+ if(SB){const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(blob)});let res="";try{res=SB.save(b64,name)}catch(e){}spin(0);
   if(res==="ok")return say(cut?"사진첩에 저장했어요. 글자가 위아래로 길어서 일부 잘렸을 수 있으니 확인해 주세요.":"사진첩에 저장했어요.");
   return say(res==="perm"?"사진 저장을 허락한 뒤 한 번 더 눌러 주세요.":"저장하지 못했어요. 한 번 더 눌러 주세요.")}
- const touch=matchMedia("(pointer:coarse)").matches;
+ spin(0);const touch=matchMedia("(pointer:coarse)").matches;
  if(touch&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==="AbortError")return}}
  const url=URL.createObjectURL(blob);
  if(touch){$("#view img").src=url;$("#view").hidden=false;return}
  const a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  say(cut?"저장했어요. 글자가 위아래로 길어서 일부 잘렸을 수 있으니 확인해 주세요.":"저장했어요. 다운로드 폴더를 확인하세요.")}
-$("#s1").onclick=()=>save("카톡용.png",H);$("#s2").onclick=()=>save("인스타용.png",1350);$("#s3").onclick=()=>save("인쇄용A4.jpg","A4");
+const sv=(n,h)=>()=>save(n,h).finally(()=>spin(0));$("#s1").onclick=sv("카톡용.png",H);$("#s2").onclick=sv("인스타용.png",1350);$("#s3").onclick=sv("인쇄용A4.jpg","A4");
 $("#view button").onclick=()=>$("#view").hidden=true;
 
 /* 컴퓨터 전용: 폰 미리보기, 지금 모습을 첫 화면으로 굳힌 새 파일 만들기 */
