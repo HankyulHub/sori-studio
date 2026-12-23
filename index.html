@@ -191,10 +191,11 @@ button.pill{cursor:pointer;transition:transform .12s}button.pill:active{transfor
 .loading{display:flex;flex-direction:column;align-items:center;padding:72px 20px;color:var(--sub);font-size:14px;gap:14px}
 .spin{width:24px;height:24px;border:2.5px solid #E4DFD6;border-top-color:var(--ink);border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
-.toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%) translateY(12px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:.25s;z-index:99;pointer-events:none;box-shadow:var(--float);white-space:nowrap}
+.toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%) translateY(12px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s,transform .25s;z-index:101;pointer-events:none;box-shadow:var(--float);width:max-content;max-width:calc(100vw - 32px);line-height:1.45;text-align:center;word-break:keep-all}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
-.toast.act{pointer-events:auto;padding:6px 6px 6px 18px;display:flex;align-items:center;gap:12px}
-.toast button{border:none;background:rgba(255,255,255,.16);color:#fff;font-size:13.5px;font-weight:700;padding:9px 14px;border-radius:15px;cursor:pointer;transition:transform .12s,background .12s}
+.toast.act{padding:6px 6px 6px 18px;display:flex;align-items:center;gap:12px}
+.toast.on.act button{pointer-events:auto}
+.toast button{flex-shrink:0;border:none;background:rgba(255,255,255,.16);color:#fff;font-size:13.5px;font-weight:700;padding:9px 14px;border-radius:15px;cursor:pointer;transition:transform .12s,background .12s}
 .toast button:active{transform:scale(.94);background:rgba(255,255,255,.28)}
 /* 저장 중 표시: 서버로 보내는 동안만 오른쪽 위에 작게 */
 .sync{position:fixed;top:8px;right:12px;z-index:98;display:flex;align-items:center;gap:6px;padding:6px 11px 6px 9px;border-radius:14px;background:var(--card);box-shadow:var(--lift);color:var(--sub);font-size:11.5px;font-weight:600;opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s;pointer-events:none}
@@ -260,6 +261,13 @@ body[data-view=input] .fab-wrap,body[data-view=ledger] .fab-wrap{bottom:calc(60p
 body[data-view=input] .toast,body[data-view=ledger]:has(.fab-wrap) .toast{bottom:150px}
 /* 수납 현황은 아래에 큰 단추(일괄 수납)가 없으면 탭 줄 바로 위에 */
 body[data-view=ledger]:not(:has(.fab-wrap)) .toast{bottom:calc(72px + env(safe-area-inset-bottom))}
+/* 되돌리기가 붙은 알림은 탭 줄 위에. 단추를 지금 와 있는 탭 자리에 두고 글자 쪽은 눌러도 지나가므로, 학생 칸도 다른 탭도 막지 않는다 */
+body[data-view=input] .toast.act,body[data-view=ledger] .toast.act,body[data-view=students] .toast.act{--t:min(25vw,125px);left:calc(50% - var(--t) + 4px);max-width:calc(var(--t)*3 - 12px);bottom:calc(6px + env(safe-area-inset-bottom))!important;min-height:48px;flex-direction:row-reverse;padding:5px 16px 5px 5px;transform:translateY(12px)}
+body[data-view=input] .toast.act{left:calc(50% - var(--t)*2 + 8px)}
+body[data-view=students] .toast.act{left:auto;right:calc(50% - var(--t) + 4px);flex-direction:row;padding:5px 5px 5px 16px}
+body[data-view=input] .toast.act.on,body[data-view=ledger] .toast.act.on,body[data-view=students] .toast.act.on{transform:none}
+/* 창이 떠 있을 때는 창에 가리지 않게 위쪽에 */
+body:has(.modal-dim.on) #toast{top:28px;bottom:auto!important;left:50%;right:auto;max-width:calc(100vw - 32px);transform:translateX(-50%)}
 body[data-view=ledger] .banner{display:none}
 body[data-view=ledger]{padding-bottom:90px}
 
@@ -345,7 +353,7 @@ body[data-view=students] .toast{bottom:150px}
 .ldg .tl.tap .dt{opacity:.5}
 .tapm{position:absolute;z-index:3;height:34px;padding:0 14px;border:none;border-radius:17px;background:var(--card);color:var(--ink);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 1px rgba(38,35,31,.16),0 3px 12px rgba(38,35,31,.22);animation:vOpa .15s ease both}
 .ldg.drag~.tapm{visibility:hidden}
-.ldg.wide .tl.tap .dt{font-size:10.5px}
+.ldg.wide .tl.tap .dt{font-size:calc(10.5px*var(--wz,1))}
 .ldg tr.r-ret .tl{opacity:.6}
 /* 아직 못 받은 해의 칸: 눌리지 않고, 연한 막대가 깜빡인다. 도착하면 내용이 서서히 나타난다 */
 .ldg td.c-wait{cursor:default}.ldg td.c-wait:active{background:transparent}
@@ -364,9 +372,10 @@ body[data-view=students] .toast{bottom:150px}
 .ldg.wide .nm{font-size:14px}
 .ldg.wide td.c-m{padding:6px 2px}
 .ldg.wide .tl{border-radius:10px}
-.ldg.wide .tl .due{font-size:10px}
+.ldg.wide .mh{font-size:calc(12px*var(--wz,1))}
+.ldg.wide .tl .due{font-size:calc(10px*var(--wz,1))}
 .ldg.wide .ck{display:block;margin:0 0 2px;line-height:1}
-.ldg.wide .dt{font-size:11px}
+.ldg.wide .dt{font-size:calc(11px*var(--wz,1))}
 .ldg.wide .memo{font-size:9.5px}
 .ldg-cap{font-size:12px;color:var(--muted);text-align:center;padding:14px 20px 0;line-height:1.7}
 .ldg-lg{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 14px;padding:14px 16px 0;font-size:11.5px;color:var(--sub)}
@@ -1392,9 +1401,13 @@ function T(m,undo){
   T_UNDO=undo||null;
   t.innerHTML=esc(String(m))+(undo?'<button type="button" onclick="tUndo()">되돌리기</button>':'');
   t.classList.toggle('act',!!undo);t.classList.add('on');
-  clearTimeout(T_TM);T_TM=setTimeout(function(){t.classList.remove('on','act');T_UNDO=null},undo?6000:2500);
+  clearTimeout(T_TM);T_TM=setTimeout(function(){tOff()},undo?6000:2500);
 }
-function tUndo(){var f=T_UNDO;T_UNDO=null;clearTimeout(T_TM);document.getElementById('toast').classList.remove('on','act');if(f)f()}
+function tOff(){
+  var t=document.getElementById('toast');T_UNDO=null;t.classList.remove('on');
+  clearTimeout(T_TM);T_TM=setTimeout(function(){t.classList.remove('act')},260); // 다 흐려진 뒤에 자리를 되돌린다
+}
+function tUndo(){var f=T_UNDO;tOff();if(f)f()}
 
 // ═══ 저장 줄 세우기 ═══
 // 화면은 누르는 즉시 바뀌고, 서버에는 뒤에서 보낸다. 같은 원생에 대한 저장은 누른 순서대로 하나씩 간다
@@ -1692,9 +1705,17 @@ function ldgRender(){
   if(LDG.sel)h+='<div class="ldg-pad"></div><div class="fab-wrap"><div class="det-btns"><button type="button" class="btn btn-d" onclick="ldgSelOff()">취소</button>'+
     '<button type="button" class="btn-fab" onclick="ldgSelAsk()"'+(nsel?'':' disabled')+'>'+(nsel?nsel+'칸 납부 처리':'칸을 골라주세요')+'</button></div></div>';
   var st=window.scrollY;Q('app',h);window.scrollTo(0,st);
-  LDG.anim='';LDG.pop='';LDG.fresh=0;ldgTapMemo();
+  LDG.anim='';LDG.pop='';LDG.fresh=0;ldgFit();ldgTapMemo();
   var sb=document.getElementById('sumBar');
   if(sb)setTimeout(function(){sb.style.width=sb.getAttribute('data-to')+'%'},30);
+}
+
+// 폰의 글자 크기를 크게 해 두면 6개월 보기의 "12월"과 날짜가 칸을 넘친다 → 넘치는 만큼만 줄인다
+function ldgFit(){
+  var t=LDG.wide&&document.querySelector('#ldgWrap .ldg'),b=t&&t.querySelector('.tl');if(!b)return;
+  var p=document.createElement('span');p.className='dt';p.textContent='12/24';p.style.cssText='position:absolute;visibility:hidden';
+  b.appendChild(p);var r=(b.offsetWidth-2)/(p.offsetWidth+1);p.remove();
+  if(r<1)t.style.setProperty('--wz',r.toFixed(3));
 }
 
 // ── 칸을 한 번 누른 상태 (LDG.tap) ──
@@ -1741,7 +1762,7 @@ document.addEventListener('click',function(e){
 
 // ── 칸: 납부일·메모 ──
 // 안 낸 칸은 두 번 눌러 오늘 날짜로 바로 저장. 낸 칸, 퇴원 원생, '메모' 단추(memo)는 창을 연다
-// 납부일은 직전에 저장한 날짜로 열린다 (같은 날 낸 사람들을 연달아 적기 편하게). 앱을 새로 켜면 오늘.
+// 납부일은 직전에 저장한 날짜로 열린다 (같은 날 낸 사람들을 연달아 적기 편하게). 앱을 새로 켜면 오늘. '메모' 단추로 열면 칸에 보이던 날짜
 function ldgEdit(i,y,m,memo){
   var s=LDG.rows[i];if(!s||!LDG.Y[y]||Date.now()-LDG.swiped<400)return;
   if(LDG.sel){ldgSelToggle(s.name,y,m);return}
@@ -1755,7 +1776,7 @@ function ldgEdit(i,y,m,memo){
   ldgTapOff();
   showModal('<div class="modal-title">'+esc(String(s.name))+' · '+m+'월</div>'+
     '<div class="modal-fee">'+(Number(s.fee)?'수강료 <b>'+Number(s.fee).toLocaleString()+'원</b>':'수강료가 아직 안 적혀 있어요')+'</div>'+
-    '<label class="fld"><span>납부일</span><input type="date" id="edDate" value="'+esc(c.date||LDG.lastDate||ldgToday())+'"></label>'+
+    '<label class="fld"><span>납부일</span><input type="date" id="edDate" value="'+esc(c.date||(memo?t&&t.k===k?t.d:ldgToday():LDG.lastDate||ldgToday()))+'"></label>'+
     '<div class="chips"><button type="button" onclick="ldgPickDate(0)">오늘</button><button type="button" onclick="ldgPickDate(-1)">어제</button></div>'+
     '<label class="fld"><span>메모</span><input type="text" id="edMemo" maxlength="40" placeholder="예: 11만 주2회" value="'+esc(String(c.memo||''))+'"></label>'+
     '<div class="modal-btns">'+
@@ -1847,6 +1868,7 @@ function ldgApply(name,y,m,paid,date,memo,undoable){
   return {key:key,ver:ver,prev:prev,next:next,name:name,y:y,m:m};
 }
 function ldgCellBody(c){return {year:c.y,month:c.m,name:c.name,paid:c.next.paid,date:c.next.date,memo:c.next.memo}}
+function ldgWho(cs){return cs[0].name+' '+cs[0].m+'월'+(cs.length>1?' 외 '+(cs.length-1)+'칸':'')}
 // 저장 실패: 그 칸을 저장 전 모습으로 (그 사이 같은 칸을 또 고쳤으면 건드리지 않는다 → 마지막 저장이 정리한다)
 function ldgRevert(c){
   if(LDG.ver[c.key]!==c.ver)return;
@@ -1862,7 +1884,7 @@ function ldgSave(name,y,m,paid,date,memo,undoable){
     if(LDG.ver[c.key]!==c.ver)return;
     delete LDG.saving[c.key];ldgWriteCache(y);
   }).catch(function(e){
-    T('저장 실패: '+errKo(e));
+    T(ldgWho([c])+' 저장 실패: '+errKo(e));
     if(LDG.ver[c.key]!==c.ver)return;
     ldgRevert(c);
     if(VIEW==='ledger')ldgRender();
@@ -1880,11 +1902,11 @@ function ldgSaveMany(cells){
     ys.forEach(function(y){ldgWriteCache(y)});
   }
   function oneByOne(){ // 세 줄로 나눠 차례로. 실패한 칸만 되돌린다
-    var g=[],bad=0;
+    var g=[],bad=[];
     cs.forEach(function(c,i){
-      g[i%3]=(g[i%3]||Promise.resolve()).then(function(){return apiPost('savePaymentCell',ldgCellBody(c),true)}).catch(function(){bad++;ldgRevert(c)});
+      g[i%3]=(g[i%3]||Promise.resolve()).then(function(){return apiPost('savePaymentCell',ldgCellBody(c),true)}).catch(function(){bad.push(c);ldgRevert(c)});
     });
-    return Promise.all(g).then(function(){if(bad){T(bad+'칸 저장 실패');if(VIEW==='ledger')ldgRender()}});
+    return Promise.all(g).then(function(){if(bad.length){T(ldgWho(bad)+' 저장 실패');if(VIEW==='ledger')ldgRender()}});
   }
   var send=Promise.all(names.map(function(n){return WQ[n]||Promise.resolve()})).then(function(){
     if(LDG.noBatch)return oneByOne();
@@ -1895,7 +1917,7 @@ function ldgSaveMany(cells){
   });
   names.forEach(function(n){wq(n,function(){return send}).catch(function(){})});
   send.then(settle).catch(function(e){
-    T('저장 실패: '+errKo(e));
+    T(ldgWho(cs)+' 저장 실패: '+errKo(e));
     cs.forEach(ldgRevert);
     if(VIEW==='ledger')ldgRender();
   });
