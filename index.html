@@ -1352,15 +1352,18 @@ function goBackFromDet(){
 // 고치던 글을 저장한다 (바뀐 게 없으면 안 보냄)
 function editSave(){
   var b=document.getElementById('msgbox'),s=S[CI];if(!b||!s)return;
-  if(b.value!==b._was){b._was=b.value;MSG[s.row]=b.value;outPut('saveMessage',s.row,b.value)}
+  if(b.value!==b._was){b._was=b.value;MSG[s.row]=b.value;outPut('saveMessage',s.row,b.value,kwAdopt(s.row));GEN_FORCE.delete(s.row);kwKeep()}
   edDrop(s.row);
 }
+// 키워드를 바꾼 뒤 손으로 고친 글은 지금 키워드의 글로 본다 (일괄 생성이 덮지 않게). 글과 함께 보낼 키워드를 돌려준다
+function kwNew(row){var k=KW[row]||'';return k.trim()&&(MSG[row]||'').trim()&&k.trim()!==(GENKW[row]||'').trim()?k:undefined}
+function kwAdopt(row){var k=kwNew(row);if(k!==undefined){GENKW[row]=k;EDITED.delete(row)}return k}
 // 고치는 중인 글과 서버가 끝내 받지 않은 글을 폰에 남긴다 → 앱이 꺼져도 다음에 켤 때 이어서 저장한다
-// ED[줄]={n:이름, v:글, b:[그때 서버에 있던 글, 고치기 전 글], kw:글과 함께 보낼 키워드}
+// ED[줄]={n:이름, v:글, b:[서버에 있을 수 있는 내 글들, 고치기 전 글], kw:글과 함께 보낼 키워드}
 var ED={};
 function edKey(){return 'sori_ed_'+(IS_TEST?'t':'m')}
 function edKeep(){try{if(Object.keys(ED).length)localStorage.setItem(edKey(),JSON.stringify(ED));else localStorage.removeItem(edKey())}catch(e){}}
-function edPut(row,v,was,kw){var s=outStu(row);if(s){ED[row]={n:s.name,v:v,b:[SRV[row]||'',was],kw:kw};edKeep()}}
+function edPut(row,v,was,kw){var s=outStu(row);if(s){ED[row]={n:s.name,v:v,b:outKnown(row).concat(was),kw:kw};edKeep()}}
 function edDrop(row){if(ED[row]){delete ED[row];edKeep()}}
 function sameMsg(a,b){return String(a||'').replace(/\s+/g,'')===String(b||'').replace(/\s+/g,'')}
 function edLoad(){
@@ -1475,7 +1478,7 @@ function enterEdit(row,e){
   ta.className='msg-area';ta.id='msgbox';ta.value=ta._was=m;
   ta.addEventListener('input',function(){
     if(this.value.trim())FAIL.delete(row);
-    MSG[row]=this.value;SHORT[row]=false;SEEN.add(row);edPut(row,this.value,ta._was);
+    MSG[row]=this.value;SHORT[row]=false;SEEN.add(row);edPut(row,this.value,ta._was,kwNew(row));
     if(ta.scrollHeight>ta.clientHeight)ta.style.height=ta.scrollHeight+'px'; // 글이 길어지면 칸도 길어지게
   });
   div.parentNode.replaceChild(ta,div);
@@ -1535,7 +1538,7 @@ function doCopy(row){
   copyText(m).then(function(ok){
     if(!ok){COPY_AT=0;T('복사하지 못했어요. 한 번 더 눌러 주세요');return}
     COPY_AT=Date.now();MSG[row]=m;
-    if(!DONE.has(row)){DONE.add(row);SHORT[row]=false;outPut('markDone',row,m,EDITED.has(row)?KW[row]:undefined);edDrop(row);kwKeep()}
+    if(!DONE.has(row)){DONE.add(row);SHORT[row]=false;outPut('markDone',row,m,b&&m!==b._was||EDITED.has(row)?kwAdopt(row):undefined);edDrop(row);kwKeep()}
     if(!detOn(row))return;
     var gl=S.filter(function(x){return MSG[x.row]&&!FAIL.has(x.row)});
     var p=gl.findIndex(function(x){return x.row===row});
@@ -1595,25 +1598,27 @@ function wqShow(){
 
 // ═══ 메시지 저장 줄 (글·복사완료·키워드) ═══
 // 누른 순서대로 하나씩 서버에 보낸다. 인터넷이 끊기면 폰에 남겨 두고(앱을 꺼도 남음) 연결되면 이어서 보낸다
-// 한 건: {a:할 일, row, n:이름, v:글, kw:그 글을 만든 키워드(새 글일 때만), b:그때 서버에 있던 글}, t = 보내 본 횟수, s = 글은 갔고 키워드만 남음
+// 한 건: {a:할 일, row, n:이름, v:글, kw:그 글을 만든 키워드(새 글일 때만), b:[서버에 있을 수 있는 내 글들]}, t = 보내 본 횟수, s = 글은 갔고 키워드만 남음
 // SRV: 서버에 저장돼 있는 글
 var SRV={},OUT=[],OUT_ON=false,OUT_BAD=false,OUT_TM=null;
 function outKey(){return 'sori_out_'+(IS_TEST?'t':'m')}
 function outKeep(){try{if(OUT.length)localStorage.setItem(outKey(),JSON.stringify(OUT));else localStorage.removeItem(outKey())}catch(e){}}
 function outStu(row,n){return S.concat(RET).find(function(s){return s.row===row&&(n===undefined||s.name===n)})}
+// 지금 서버에 있을 수 있는 이 폰의 글: 저장된 글 + 보냈거나 보내려는 글 (답을 못 받았어도 들어갔을 수 있다)
+function outKnown(row){return[SRV[row]||''].concat(OUT.filter(function(o){return o.row===row&&o.v!==undefined}).map(function(o){return o.v}))}
 function outPut(a,row,v,kw){
   var last=null,s=outStu(row);OUT.forEach(function(o){if(o.row===row)last=o});
   // 아직 한 번도 안 보낸 같은 학생의 저장은 새것으로 바꿔 둔다
   if(last&&!last.t&&last.a==='saveMessage'&&a!=='undoDone'){last.a=a;last.v=v;if(kw!==undefined)last.kw=kw}
   else if(last&&!last.t&&last.a==='markDone'&&a==='undoDone')last.a='saveMessage';
-  else OUT.push({a:a,row:row,n:s?s.name:'',v:v,kw:kw,b:SRV[row]});
+  else OUT.push({a:a,row:row,n:s?s.name:'',v:v,kw:kw,b:outKnown(row)});
   outKeep();outRun();
 }
 function outBody(o){return o.a==='undoDone'?{row:o.row}:{row:o.row,text:o.v}}
 // 글을 먼저, 그 글을 만든 키워드를 바로 뒤에
 function outSend(o){
   return(o.s?Promise.resolve():outNeed(o).then(function(go){return go?apiPost(o.a,outBody(o),true):true}).then(function(){
-    if(o.v!==undefined)SRV[o.row]=o.v;
+    if(o.v!==undefined){SRV[o.row]=o.v;OUT.forEach(function(p){if(p!==o&&p.row===o.row)p.b=outKnown(o.row)})}
     o.s=1;outKeep();
   })).then(function(){return o.kw===undefined?true:apiPost('saveKeywords',{updates:[{row:o.row,kw:o.kw}]},true)});
 }
@@ -1681,7 +1686,7 @@ function outLoad(){
   OUT.forEach(function(o){
     var r=o.row;if(SRV[r]===undefined||skip[r])return;
     var q=OUT.filter(function(p){return p.row===r});
-    if(q.every(function(p){return p.b!==undefined&&!sameMsg(p.b,SRV[r])&&!(p.v!==undefined&&sameMsg(p.v,SRV[r]))}))skip[r]=o.n;
+    if(q.every(function(p){return Array.isArray(p.b)&&!p.b.some(function(x){return sameMsg(x,SRV[r])})&&!(p.v!==undefined&&sameMsg(p.v,SRV[r]))}))skip[r]=o.n;
   });
   OUT=OUT.filter(function(o){return!skip[o.row]});
   var sk=Object.keys(skip);if(sk.length)T(skip[sk[0]]+(sk.length>1?' 외 '+(sk.length-1)+'명':'')+' 글이 다른 곳에서 바뀌어 그 글로 보여 드려요');
