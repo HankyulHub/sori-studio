@@ -207,7 +207,7 @@ body[data-view=detail] .sync{right:auto;left:70px;top:32px}
 .sync.on{opacity:1;transform:none;transition-delay:.35s}
 .sync i{width:10px;height:10px;border:1.6px solid #E4DFD6;border-top-color:var(--ink);border-radius:50%;animation:sp .7s linear infinite}
 @keyframes slideL{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:translateX(0)}}
-.slide{animation:slideL .3s ease}
+.slide>*:not(.fab-wrap){animation:slideL .3s ease}
 ::-webkit-scrollbar{width:0}
 
 /* 팝업 */
@@ -1433,7 +1433,7 @@ var ICON_PLUS=_ic('<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="
 var ICON_COPY=_ic('<rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path>',17);
 
 function enterEdit(row,e){
-  var div=document.getElementById('msgdiv');if(!div)return;
+  var div=document.getElementById('msgdiv');if(!div||Date.now()-COPY_AT<600)return; // 복사하기를 잇달아 누른 것
   var m=FAIL.has(row)?'':MSG[row]||'',at=e?caretAt(div,e):m.length; // 실패 문구는 빈 칸으로
   var ta=document.createElement('textarea');
   ta.className='msg-area';ta.id='msgbox';ta.value=ta._was=m;
@@ -1590,7 +1590,8 @@ function outRun(){
   if(OUT_ON||!OUT.length)return;
   var o=OUT[0];OUT_ON=true;clearTimeout(OUT_TM);o.t=(o.t||0)+1;outKeep();
   function next(){OUT_ON=false;OUT.shift();outKeep()}
-  outNeed(o).then(function(go){return go?apiPost(o.a,outBody(o),true):true}).then(function(){
+  var slow=genWait(40000).then(function(){throw new TypeError('Failed to fetch')}); // 답이 안 오는 요청에 줄 전체가 막히지 않게
+  Promise.race([outNeed(o).then(function(go){return go?apiPost(o.a,outBody(o),true):true}),slow]).then(function(){
     next();
     if(OUT_BAD&&!OUT.length){OUT_BAD=false;T('밀린 저장을 마쳤어요')}
     wqShow();outRun();
