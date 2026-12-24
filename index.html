@@ -9,6 +9,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+/* ═══ 안내문 탭 (포스터 만들기: poster.html을 안에 띄움) ═══ */
+#poster{position:fixed;left:50%;transform:translateX(-50%);top:0;bottom:0;width:100%;max-width:500px;z-index:40;display:none;background:var(--bg)}
+#poster .loading{position:absolute;inset:0;justify-content:center;padding-bottom:80px}#poster iframe{position:relative;display:block;width:100%;height:100%;border:0;opacity:0;transition:opacity .25s}#poster iframe:not(.on){pointer-events:none}#poster iframe.on{opacity:1}
+body[data-view=poster] #poster{display:block}body[data-view=poster]{overflow:hidden}
+body[data-view=poster] #app,body[data-view=poster] .banner{display:none}
+body[data-view=poster].poster-in .tabbar{display:none}
 /* ═══ 소리마을 스튜디오 — C 테마 (미색 배경 + 떠 있는 흰 카드) ═══ */
 :root{
   --bg:#F4F2EE;--card:#FFFFFF;--field:#F6F4F0;--line:#ECE8E1;
@@ -70,7 +76,7 @@ body[data-view=list] .page-head,body[data-view=detail] .det-head{padding-top:22p
 
 /* 생성 중 / 이어서 생성 */
 .gen-bar,.resume-bar{margin:12px 16px 0;padding:10px 12px 10px 16px;background:var(--card);border-radius:16px;box-shadow:var(--lift);display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2)}
-.resume-bar{justify-content:space-between}
+.resume-bar{justify-content:space-between}body[data-view=input] .gen-bar{margin-bottom:12px}
 .resume-bar span{font-size:14px;color:var(--ink2)}
 .gen-bar .btn,.resume-bar .btn{min-height:32px;padding:6px 14px!important;font-size:13px!important}
 .spin-s,.gen-bar .spin-s{width:16px;height:16px;border:2px solid #E4DFD6;border-top-color:var(--ink);border-radius:50%;animation:sp .7s linear infinite;flex-shrink:0}
@@ -171,6 +177,10 @@ button.pill{cursor:pointer;transition:transform .12s}button.pill:active{transfor
 .msg-area.done{color:var(--ink2)}
 .msg-foot{display:flex;align-items:center;justify-content:space-between;padding:6px 12px 12px 20px;gap:8px}
 .msg-edit-hint{font-size:12px;color:var(--sub)}
+/* 고치는 동안: '수정 완료'가 늘 보이게 아래에 붙어 있는다 */
+.msg-card.ed{overflow:visible}.msg-card.ed .msg-area{border-radius:22px 22px 0 0}
+.msg-card.ed .msg-foot{position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));z-index:49;background:var(--card);box-shadow:0 14px 0 var(--bg);border-radius:0 0 22px 22px;padding-left:12px}
+body.kb-on .msg-card.ed .msg-foot{bottom:0;box-shadow:none}
 .regen-tag{border:none;background:var(--field);color:var(--ink);font-size:13px;font-weight:600;border-radius:16px;display:inline-flex;align-items:center;gap:5px;padding:7px 12px;min-height:32px;cursor:pointer;transition:transform .12s}
 .regen-tag:active{transform:scale(.96)}
 .regen-wait{font-size:13px;color:var(--sub);display:inline-flex;align-items:center;gap:6px}
@@ -185,17 +195,19 @@ button.pill{cursor:pointer;transition:transform .12s}button.pill:active{transfor
 .loading{display:flex;flex-direction:column;align-items:center;padding:72px 20px;color:var(--sub);font-size:14px;gap:14px}
 .spin{width:24px;height:24px;border:2.5px solid #E4DFD6;border-top-color:var(--ink);border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
-.toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%) translateY(12px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:.25s;z-index:99;pointer-events:none;box-shadow:var(--float);white-space:nowrap}
+.toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%) translateY(12px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s,transform .25s;z-index:101;pointer-events:none;box-shadow:var(--float);width:max-content;max-width:calc(100vw - 32px);line-height:1.45;text-align:center;word-break:keep-all}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
-.toast.act{pointer-events:auto;padding:6px 6px 6px 18px;display:flex;align-items:center;gap:12px}
-.toast button{border:none;background:rgba(255,255,255,.16);color:#fff;font-size:13.5px;font-weight:700;padding:9px 14px;border-radius:15px;cursor:pointer;transition:transform .12s,background .12s}
+.toast.act{padding:6px 6px 6px 18px;display:flex;align-items:center;gap:12px}
+.toast.on.act button{pointer-events:auto}
+.toast button{flex-shrink:0;border:none;background:rgba(255,255,255,.16);color:#fff;font-size:13.5px;font-weight:700;padding:9px 14px;border-radius:15px;cursor:pointer;transition:transform .12s,background .12s}
 .toast button:active{transform:scale(.94);background:rgba(255,255,255,.28)}
 /* 저장 중 표시: 서버로 보내는 동안만 오른쪽 위에 작게 */
 .sync{position:fixed;top:8px;right:12px;z-index:98;display:flex;align-items:center;gap:6px;padding:6px 11px 6px 9px;border-radius:14px;background:var(--card);box-shadow:var(--lift);color:var(--sub);font-size:11.5px;font-weight:600;opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s;pointer-events:none}
+body[data-view=detail] .sync{right:auto;left:70px;top:32px}
 .sync.on{opacity:1;transform:none;transition-delay:.35s}
 .sync i{width:10px;height:10px;border:1.6px solid #E4DFD6;border-top-color:var(--ink);border-radius:50%;animation:sp .7s linear infinite}
 @keyframes slideL{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:translateX(0)}}
-.slide{animation:slideL .3s ease}
+.slide>*:not(.fab-wrap){animation:slideL .3s ease}
 ::-webkit-scrollbar{width:0}
 
 /* 팝업 */
@@ -251,7 +263,17 @@ button.pill{cursor:pointer;transition:transform .12s}button.pill:active{transfor
 body[data-view=list] .tabbar,body[data-view=detail] .tabbar{display:none}
 body[data-view=input]{padding-bottom:180px}
 body[data-view=input] .fab-wrap,body[data-view=ledger] .fab-wrap{bottom:calc(60px + env(safe-area-inset-bottom));padding-bottom:12px}
-body[data-view=input] .toast,body[data-view=ledger] .toast{bottom:150px}
+body[data-view=input] .toast,body[data-view=ledger]:has(.fab-wrap) .toast{bottom:150px}
+/* 수납 현황은 아래에 큰 단추(일괄 수납)가 없으면 탭 줄 바로 위에 */
+body[data-view=ledger]:not(:has(.fab-wrap)) .toast{bottom:calc(72px + env(safe-area-inset-bottom))}
+/* 되돌리기가 붙은 알림은 탭 줄 위에. 단추를 지금 와 있는 탭 자리에 두고 글자 쪽은 눌러도 지나가므로, 학생 칸도 다른 탭도 막지 않는다 */
+body[data-view=input] .toast.act,body[data-view=ledger] .toast.act,body[data-view=students] .toast.act{--t:min(25vw,125px);left:calc(50% - var(--t) + 4px);max-width:calc(var(--t)*3 - 12px);bottom:calc(6px + env(safe-area-inset-bottom))!important;min-height:48px;flex-direction:row-reverse;padding:5px 16px 5px 5px;transform:translateY(12px)}
+body[data-view=input] .toast.act{left:calc(50% - var(--t)*2 + 8px)}
+body[data-view=students] .toast.act{left:auto;right:calc(50% - var(--t) + 4px);flex-direction:row;padding:5px 5px 5px 16px}
+body[data-view=input] .toast.act.on,body[data-view=ledger] .toast.act.on,body[data-view=students] .toast.act.on{transform:none}
+/* 창이 떠 있을 때는 창에 가리지 않게 위쪽에 */
+body:has(.modal-dim.on) #toast{top:28px;bottom:auto!important;left:50%;right:auto;max-width:calc(100vw - 32px);transform:translateX(-50%)}
+body.kb-on .tabbar,body.kb-on #app .fab-wrap{display:none}
 body[data-view=ledger] .banner{display:none}
 body[data-view=ledger]{padding-bottom:90px}
 
@@ -297,7 +319,7 @@ body[data-view=students] .toast{bottom:150px}
 .seg:not(.w) button:nth-of-type(1),.seg.w button:nth-of-type(2){color:var(--ink)}
 /* 표 */
 .ldg-sum{margin-top:12px}
-.ldg-wrap{margin:12px 16px 0;padding-right:8px;background:var(--card);border-radius:20px;box-shadow:var(--lift2);overflow:hidden;touch-action:pan-y}
+.ldg-wrap{margin:12px 16px 0;padding-right:8px;background:var(--card);border-radius:20px;box-shadow:var(--lift2);overflow:hidden;touch-action:pan-y;position:relative}
 .ldg{transition:transform .28s cubic-bezier(.2,.8,.2,1)}.ldg.drag{transition:none}
 .ldg{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:13px;user-select:none;-webkit-user-select:none}
 .ldg th{color:var(--sub);font-size:12px;font-weight:600;padding:12px 6px 10px;text-align:left;border-bottom:.5px solid var(--line)}
@@ -332,6 +354,12 @@ body[data-view=students] .toast{bottom:150px}
 .ldg .tl.d3{background:#F8D8D4;color:#A23A30}
 .ldg .tl .due{font-size:12.5px;font-weight:600}
 .ldg .tl .pd{display:block}
+/* 한 번 누른 칸: 한 번 더 누르면 적힐 날짜를 흐리게 보여 주고, 위에 '메모' 단추를 띄운다 (표 크기는 그대로) */
+.ldg .tl.tap{background:var(--card);border:1.5px dashed var(--done)}
+.ldg .tl.tap .dt{opacity:.5}
+.tapm{position:absolute;z-index:3;height:34px;padding:0 14px;border:none;border-radius:17px;background:var(--card);color:var(--ink);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 1px rgba(38,35,31,.16),0 3px 12px rgba(38,35,31,.22);animation:vOpa .15s ease both}
+.ldg.drag~.tapm{visibility:hidden}
+.ldg.wide .tl.tap .dt{font-size:calc(10.5px*var(--wz,1))}
 .ldg tr.r-ret .tl{opacity:.6}
 /* 아직 못 받은 해의 칸: 눌리지 않고, 연한 막대가 깜빡인다. 도착하면 내용이 서서히 나타난다 */
 .ldg td.c-wait{cursor:default}.ldg td.c-wait:active{background:transparent}
@@ -350,9 +378,10 @@ body[data-view=students] .toast{bottom:150px}
 .ldg.wide .nm{font-size:14px}
 .ldg.wide td.c-m{padding:6px 2px}
 .ldg.wide .tl{border-radius:10px}
-.ldg.wide .tl .due{font-size:10px}
+.ldg.wide .mh{font-size:calc(12px*var(--wz,1))}
+.ldg.wide .tl .due{font-size:calc(10px*var(--wz,1))}
 .ldg.wide .ck{display:block;margin:0 0 2px;line-height:1}
-.ldg.wide .dt{font-size:11px}
+.ldg.wide .dt{font-size:calc(11px*var(--wz,1))}
 .ldg.wide .memo{font-size:9.5px}
 .ldg-cap{font-size:12px;color:var(--muted);text-align:center;padding:14px 20px 0;line-height:1.7}
 .ldg-lg{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 14px;padding:14px 16px 0;font-size:11.5px;color:var(--sub)}
@@ -471,14 +500,16 @@ body[data-view=students] .toast{bottom:150px}
   </div>
 </div>
 <div id="app"></div>
+<div id="poster"></div>
 <nav class="tabbar" id="tabbar" aria-label="화면 전환">
   <button type="button" class="tab on" id="tabMsg" onclick="switchTab('msg')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"></path></svg>메시지</button>
   <button type="button" class="tab" id="tabLdg" onclick="switchTab('ledger')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="3" y1="10" x2="21" y2="10"></line><line x1="9" y1="10" x2="9" y2="20"></line></svg>수납 현황</button>
   <button type="button" class="tab" id="tabStu" onclick="switchTab('stu')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 20.5a8 8 0 0 1 16 0"></path></svg>원생</button>
+  <button type="button" class="tab" id="tabPos" onclick="switchTab('poster')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M3.5 10h17M8 3v4M16 3v4M8 15h8"></path></svg>안내문</button>
 </nav>
 <div class="toast" id="toast"></div>
 <div class="sync" id="sync"><i></i>저장 중</div>
-<div class="modal-dim" id="modal" onclick="if(event.target===this)closeModal()">
+<div class="modal-dim" id="modal" onclick="if(event.target===this)modalAway()">
   <div class="modal-card" id="modalCard"></div>
 </div>
 
@@ -566,13 +597,14 @@ function apiPost(action,body,keep){
 }
 
 // ═══ State ═══
-var S=[],KW={},PrevKW={},GENKW={},MSG={},SHORT={},FAIL=new Set(),DONE=new Set(),REGEN=new Set(),EDITED=new Set(),CI=0,CANCEL=false,EDITMODE=false,VIEW='input',GEN=false,GC=0,GT=0,GEN_TG=[];
+var S=[],KW={},PrevKW={},GENKW={},MSG={},SHORT={},FAIL=new Set(),DONE=new Set(),REGEN=new Set(),EDITED=new Set(),CI=0,EDITMODE=false,VIEW='input',GEN=false,GC=0,GT=0,GEN_TG=[];
 var DET_FROM='list'; // 상세 화면에 들어온 곳: 'input'(첫 화면) 또는 'list'(목록)
+var LIST_Y={v:'',y:0}; // 상세로 들어오기 전 화면과 그 스크롤 자리 (돌아갈 때 그 자리로)
 // 화면 깊이: 탭 화면(0) → 목록(1) → 상세(2). 깊어지면 오른쪽에서, 돌아오면 왼쪽에서 들어온다
-var V_DEPTH={input:0,ledger:0,students:0,list:1,detail:2},V_TM=null;
+var V_DEPTH={poster:0,input:0,ledger:0,students:0,list:1,detail:2},V_TM=null;
 function setView(v){
   var prev=VIEW;VIEW=v;document.body.setAttribute('data-view',v);
-  var on={tabMsg:v!=='ledger'&&v!=='students',tabLdg:v==='ledger',tabStu:v==='students'};
+  var on={tabPos:v==='poster',tabMsg:v!=='ledger'&&v!=='students'&&v!=='poster',tabLdg:v==='ledger',tabStu:v==='students'};
   for(var k in on){var el=document.getElementById(k);if(el)el.classList.toggle('on',on[k])}
   if(prev!==v){
     viewAnim(V_DEPTH[v]>V_DEPTH[prev]?'v-fwd':V_DEPTH[v]<V_DEPTH[prev]?'v-back':'v-fade');
@@ -607,10 +639,13 @@ function init(){
     data=data||[];
     S=data.filter(function(s){return!s.retired});
     RET=data.filter(function(s){return s.retired});
-    S.forEach(stuAdopt);
+    ROUND_NO=(data[0]||{}).rn;ROUND_Q=0;
+    S.forEach(stuAdopt);RET.forEach(function(s){SRV[s.row]=s.msg||''});
+    lostLoad();outLoad();edLoad();kwDraftLoad();
     if(!document.getElementById('splash'))viewAnim('v-fade');
-    rInput();
+    rInput();outRun();
     splashOff();
+    lostTell();
     checkFirstRun();
   }).catch(function(e){
     splashOff();
@@ -620,13 +655,29 @@ function init(){
 
 // 요약 글: 덩어리("1명 복사완료")가 중간에서 끊기지 않게 하고, 가운뎃점은 앞 덩어리 끝에 붙인다
 function barInfo(a){return a.map(function(t,i){return '<span class="nb">'+t+(i<a.length-1?' ·':'')+'</span>'}).join(' ')}
-function goHome(){CANCEL=true;GEN=false;EDITMODE=false;rInput()}
+function goHome(){EDITMODE=false;rInput()}
 function hasMsg(){return S.some(function(s){return MSG[s.row]})}
 function isReview(s){return!DONE.has(s.row)&&MSG[s.row]&&MSG[s.row].trim()}
 function isUngen(s){return!DONE.has(s.row)&&(!MSG[s.row]||!MSG[s.row].trim())}
 
-function showModal(html){var c=document.getElementById('modalCard');c.innerHTML=html;c.scrollTop=0;document.getElementById('modal').classList.add('on');histSync()}
+// MODAL_ID: 지금 떠 있는 창의 번호 (닫히면 0). 늦게 온 답이 그 사이에 새로 연 다른 창을 건드리지 않게 비교한다
+var MODAL_ID=0,MODAL_SEQ=0,MODAL_WAS='';
+function modalVals(){return [].map.call(document.querySelectorAll('#modalCard input,#modalCard textarea'),function(i){return i.value}).join('\n')}
+function showModal(html){var c=document.getElementById('modalCard');c.innerHTML=html;c.scrollTop=0;MODAL_ID=++MODAL_SEQ;MODAL_WAS=modalVals();document.getElementById('modal').classList.add('on');histSync()}
+// 바깥을 누르거나 끌어내리거나 뒤로가기로 닫을 때: 키워드·원생 창에 적던 것이 있으면 '되돌리기'로 적던 그대로 다시 연다
+function modalAway(){
+  var c=document.getElementById('modalCard'),b=document.getElementById('stSave');
+  var dirty=c.querySelector('#kwBig,#stName')&&!(b&&b.disabled)&&modalVals()!==MODAL_WAS;
+  var nodes=[].slice.call(c.childNodes),id=MODAL_ID,was=MODAL_WAS,ed=STU_ED;
+  closeModal();
+  if(dirty)T('저장하지 않고 닫았어요',function(){
+    if(MODAL_ID)modalAway(); // 그 사이에 연 창에 적던 것이 있으면 그것도 되돌릴 수 있게 닫는다
+    if(c.firstChild!==nodes[0]){c.innerHTML='';nodes.forEach(function(n){c.appendChild(n)})}
+    MODAL_ID=id;MODAL_WAS=was;STU_ED=ed;document.getElementById('modal').classList.add('on');histSync();
+  });
+}
 function closeModal(){
+  MODAL_ID=0;
   var a=document.activeElement;if(a&&a.blur&&document.getElementById('modalCard').contains(a))a.blur(); // 키보드 내리기
   document.getElementById('modal').classList.remove('on');
   histSync();
@@ -642,32 +693,42 @@ function closeModal(){
   },{passive:true});
   card.addEventListener('touchend',function(){
     if(!on)return;on=false;card.classList.remove('drag');card.style.transform='';
-    if(dy>90)closeModal();
+    if(dy>90)modalAway();
   });
   // 키보드가 올라오면 시트를 그만큼 위로 (--kb)
   var vv=window.visualViewport;if(!vv)return;
-  function kb(){document.documentElement.style.setProperty('--kb',Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop))+'px')}
+  // 키보드가 떠 있는 동안(kb-on)은 아래 큰 버튼과 탭 줄을 숨긴다. 화면 높이로 판단해서, 뒤로가기로 키보드만 내려도 돌아온다
+  var w0=0,h0=0;
+  function kb(){
+    document.documentElement.style.setProperty('--kb',Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop))+'px');
+    var h=vv.height,a=document.activeElement,ty=!!a&&/^(INPUT|TEXTAREA)$/.test(a.tagName);
+    if(window.innerWidth!==w0||h>h0||!ty&&h<h0-150){w0=window.innerWidth;h0=h} // 화면 돌리기·나누기는 새 기준으로
+    document.body.classList.toggle('kb-on',ty&&h<h0-150);
+  }
+  kb();
   vv.addEventListener('resize',kb);vv.addEventListener('scroll',kb);
 })();
 
 // ═══ Main Screen ═══
-function rInput(){
-  setView('input');
+function homeInfo(){
   var pending=S.filter(function(s){return!DONE.has(s.row)});
   var kwCount=pending.filter(function(s){return(KW[s.row]||'').trim()&&isUngen(s)}).length;
   var reviewCount=S.filter(function(s){return isReview(s)}).length;
   var dc=S.length-pending.length;
-
-  var h='<div class="bar"><span class="bar-info">';
   var infoParts=[];
   if(kwCount>0||pending.filter(function(s){return isUngen(s)}).length>0) infoParts.push('원생 <b>'+kwCount+'</b>/'+pending.filter(function(s){return isUngen(s)}).length+'명 입력');
   if(reviewCount>0) infoParts.push('<b class="b-o">'+reviewCount+'</b>명 검수대기');
   if(dc>0) infoParts.push('<b class="b-g">'+dc+'</b>명 복사완료');
-  h+=barInfo(infoParts)+'</span><div style="display:flex;gap:6px">';
+  return barInfo(infoParts);
+}
+function rInput(){
+  setView('input');
+  var h='<div class="bar"><span class="bar-info">'+homeInfo()+'</span><div style="display:flex;gap:6px">';
   if(hasMsg())h+='<button class="btn btn-d" onclick="rList()">목록 보기</button>';
   if(roundHasWork())h+='<button class="btn btn-d" onclick="roundAsk()">새로 시작</button>';
   else if(roundCanUndo())h+='<button class="btn btn-d" onclick="roundUndo()">되돌리기</button>';
-  h+='</div></div>';
+  h+='</div></div><div class="gen-bar" id="genBar" style="display:none"></div>';
+  h+=aiPick();
   h+='<div id="aiFill">'+aiFillHtml()+'</div>';
 
   S.forEach(function(s,i){
@@ -695,7 +756,7 @@ function rInput(){
     }
   });
   h+='<div class="fab-wrap">'+genFab()+'</div>';
-  Q('app',h);
+  Q('app',h);updGB();
 }
 
 // ═══ 키워드 넓은 창: 이름(연필)을 누르면 아래에서 올라옴. 지난 키워드 불러오기, 지난 글 보기. 저장을 눌러야 적용 ═══
@@ -724,13 +785,14 @@ function kwPastToggle(row){
   var el=document.getElementById('kwPast'),b=document.getElementById('kwPastB'),s=S.find(function(x){return x.row===row});
   if(!el||!s)return;
   if(el.innerHTML){el.innerHTML='';if(b)b.textContent='지난 글 보기';return}
-  el.innerHTML=pastList(s).map(function(x){return '<div class="past-item">'+(x.label?'<div class="past-label">'+esc(x.label)+'</div>':'')+'<div class="past-text">'+esc(x.text)+'</div></div>'}).join('');
+  el.innerHTML=pastHtml(s);
   if(b)b.textContent='지난 글 닫기';
 }
 function kwSave(row){
   var ta=document.getElementById('kwBig');if(!ta)return;
   KW[row]=ta.value.replace(/\s+$/,'');closeModal();
   if(KW[row]===KWAI_LAST[row])AIKW.add(row);else AIKW.delete(row); // 손대지 않은 AI 키워드만 'AI' 표시
+  kwKeep();
   if(VIEW==='input'){var y=window.scrollY;rInput();window.scrollTo(0,y)}
 }
 
@@ -739,13 +801,14 @@ function genLabel(n){return n>0?n+'명 일괄 생성':'일괄 생성'}
 function genFab(){
   var fresh=S.filter(function(s){return(KW[s.row]||'').trim()&&!DONE.has(s.row)&&!REGEN.has(s.row)&&needGen(s)}).length;
   var made=S.some(function(s){return DONE.has(s.row)||(isReview(s)&&!FAIL.has(s.row))});
+  if(GEN)return '<button class="btn-fab" id="gbtn" disabled>'+GC+'/'+GT+'명 생성 중</button>';
   var label=!made?genLabel(fresh):fresh?'키워드 적은 '+fresh+'명 생성':
     S.every(function(s){return DONE.has(s.row)||REGEN.has(s.row)||(isReview(s)&&!FAIL.has(s.row))})?'모두 생성됐어요':'키워드를 적어 주세요';
   return '<button class="btn-fab" id="gbtn" onclick="genAllSkip()" '+(fresh?'':'disabled')+'>'+label+'</button>';
 }
 // 줄 오른쪽 버튼: 생성 중 / 생성(키워드를 새로 적었을 때) / AI 글 확인 / AI 키워드(키워드가 빈 줄)
 function genPill(s){
-  if(REGEN.has(s.row))return '<span class="pill regen-wait"><span class="spin-s"></span>생성 중</span>';
+  if(REGEN.has(s.row)||GEN_NOW===s.row)return '<span class="pill regen-wait"><span class="spin-s"></span>생성 중</span>';
   if(KWBUSY.has(s.row))return '<span class="pill regen-wait"><span class="spin-s"></span>AI 키워드 쓰는 중</span>';
   if(!GEN&&(KW[s.row]||'').trim()&&needGen(s))return '<button type="button" class="pill pill-gen" onclick="event.stopPropagation();genOne('+s.row+')">생성</button>';
   if(isReview(s))return '<button type="button" class="pill pill-review" onclick="event.stopPropagation();showDet('+s.row+',\'input\')">AI 글 확인</button>';
@@ -762,8 +825,27 @@ function updRow(row){
 
 function kwCh(row,v){
   KW[row]=v;
-  AIKW.delete(row);
+  AIKW.delete(row);kwKeep();
   updRow(row);
+}
+// 적어 둔 키워드(아직 글을 안 만든 것)를 폰에 남긴다 → 앱을 껐다 켜도 그대로.
+// 서버에는 새 글이 만들어졌을 때 그 글과 함께만 보낸다. 먼저 보내면, 만드는 중에 앱이 꺼졌을 때 지난 글이 새 키워드로 쓴 글처럼 보인다. 글이 만들어진 키워드는 저절로 빠진다
+function kwKey(){return 'sori_kw_'+(IS_TEST?'t':'m')}
+function kwKeep(){
+  var a=[];
+  S.concat(RET).forEach(function(s){
+    var k=KW[s.row]||'';
+    if(k.trim()&&!DONE.has(s.row)&&k.trim()!==(GENKW[s.row]||'').trim())a.push({r:s.row,n:s.name,k:k,a:AIKW.has(s.row)?1:0});
+  });
+  try{if(a.length)localStorage.setItem(kwKey(),JSON.stringify(a));else localStorage.removeItem(kwKey())}catch(e){}
+}
+function kwDraftLoad(){
+  var a=[];try{a=JSON.parse(localStorage.getItem(kwKey()))||[]}catch(e){}
+  a.forEach(function(d){
+    var r=rowOf(d.r,d.n);if(!r||DONE.has(r))return; // 이름이 맞을 때만
+    KW[r]=d.k;if(d.a){AIKW.add(r);KWAI_LAST[r]=d.k}
+  });
+  kwKeep();
 }
 
 // ═══ AI 키워드 (메시지를 만들기 전, 키워드 칸만 AI가 채움. 서버 draftKeyword) ═══
@@ -784,13 +866,14 @@ function kwDraftBody(s){
 function kwAi(row){
   var s=S.find(function(x){return x.row===row}),b=document.getElementById('kwAiB');if(!s||!b)return;
   b.disabled=true;b.innerHTML='<span class="spin-s"></span>만드는 중';
+  var id=MODAL_ID;
   apiPost('draftKeyword',kwDraftBody(s)).then(function(t){
-    var ta=document.getElementById('kwBig'),h=document.getElementById('kwHint');if(!ta)return;
+    var ta=document.getElementById('kwBig'),h=document.getElementById('kwHint');if(!ta||MODAL_ID!==id)return; // 그 사이에 다른 학생 창을 열었음
     var old=ta.value;ta.value=t;KWAI_LAST[row]=t;
     if(h)h.textContent='AI가 만든 키워드예요. 실제 수업과 다른 부분만 고쳐 주세요';
     if(old.trim()&&old!==t)T('AI 키워드를 넣었어요',function(){var x=document.getElementById('kwBig');if(x)x.value=old});
   }).catch(function(e){T('AI 키워드 실패: '+errKo(e))}).then(function(){
-    var x=document.getElementById('kwAiB');if(x){x.disabled=false;x.textContent='AI 키워드 다시'}
+    b.disabled=false;b.textContent='AI 키워드 다시';
   });
 }
 // 줄의 'AI 키워드' 버튼: 한 명 (KWBUSY = 지금 AI가 키워드를 쓰고 있는 줄)
@@ -800,7 +883,7 @@ function kwAiRow(row){
   KWBUSY.add(row);updRow(row);aiFillUpd();
   apiPost('draftKeyword',kwDraftBody(s)).then(function(t){
     KWBUSY.delete(row);
-    if(!(KW[row]||'').trim()&&!MSG[row]){KW[row]=t;KWAI_LAST[row]=t;AIKW.add(row)}
+    if(!(KW[row]||'').trim()&&!MSG[row]){KW[row]=t;KWAI_LAST[row]=t;AIKW.add(row);kwKeep()}
     kwFillRow(s);
   },function(e){KWBUSY.delete(row);T('AI 키워드 실패: '+errKo(e));updRow(row);aiFillUpd()});
 }
@@ -832,7 +915,7 @@ function kwFillAll(){
     return apiPost('draftKeyword',kwDraftBody(s)).then(function(t){
       if(KWFILL!==run)return; // 그만을 누름
       KWBUSY.delete(s.row);run.busy.delete(s.row);
-      if(!(KW[s.row]||'').trim()&&!MSG[s.row]){KW[s.row]=t;KWAI_LAST[s.row]=t;AIKW.add(s.row)}
+      if(!(KW[s.row]||'').trim()&&!MSG[s.row]){KW[s.row]=t;KWAI_LAST[s.row]=t;AIKW.add(s.row);kwKeep()}
       kwFillRow(s);
     },function(){if(KWFILL!==run)return;KWBUSY.delete(s.row);run.busy.delete(s.row);run.f++;updRow(s.row)}).then(function(){
       if(KWFILL!==run)return;run.d++;aiFillUpd();return next();
@@ -860,24 +943,48 @@ function kwFillRow(s){
 function genOne(row){
   var s=S.find(function(x){return x.row===row}),kw=KW[row]||'';
   if(!s||!kw.trim()||REGEN.has(row)||GEN)return;
-  REGEN.add(row);clearMsg(s);updRow(row);
-  apiPost('saveKeywords',{updates:[{row:row,kw:kw}]});
+  REGEN.add(row);genStart(s);updRow(row);
   genKakao(s,kw).then(function(r){
     REGEN.delete(row);
-    MSG[row]=r.text;if(r.short)SHORT[row]=true;GENKW[row]=kw;
-    apiPost('saveMessage',{row:row,text:r.text});
-    T(s.name+' 생성 완료 ✓');genOneDone(row);
+    if(genApply(s,r,kw))T(s.name+' 생성 완료 ✓');genShow();
   }).catch(function(e){
-    REGEN.delete(row);MSG[row]='[실패: '+errKo(e)+']';FAIL.add(row);
-    T(s.name+' 생성 실패: '+errKo(e));genOneDone(row);
+    REGEN.delete(row);genFail(row,e);
+    T(s.name+' 생성 실패: '+errKo(e));genShow();
   });
 }
-// 끝나면 위 숫자·목록 보기까지 고치려고 첫 화면을 다시 그린다. 키워드를 적는 중이면 칸이 닫히지 않게 그 줄만
-function genOneDone(row){
-  if(VIEW!=='input')return;
-  var a=document.activeElement;
-  if(a&&a.tagName==='INPUT'){updRow(row);return}
-  var y=window.scrollY;rInput();window.scrollTo(0,y);
+// 있던 글은 새 글이 올 때까지 그대로 둔다. 지난번 실패 문구만 치운다
+function genStart(s){if(FAIL.has(s.row))clearMsg(s)}
+// 새 글을 넣는다. 그 사이에 복사했거나 손으로 고친 글(GEN_BASE: 쓰기 시작할 때의 글과 다름)은 덮지 않는다 (그때는 false)
+var GEN_BASE={};
+function genApply(s,r,kw){
+  var row=s.row;
+  if(DONE.has(row))return false;
+  var b=detOn(row)&&document.getElementById('msgbox'),m=MSG[row]||'';
+  if(m.trim()&&m!==GEN_BASE[row]){ // 고친 글을 이 키워드의 글로 삼는다 (일괄 생성이 또 덮지 않게)
+    GENKW[row]=kw;outPut('saveMessage',row,m,kw);kwKeep();
+    T(s.name+' 고친 글이 있어 새 글은 넣지 않았어요');return false;
+  }
+  if(b){T(s.name+' 글을 고치는 중이라 새 글은 넣지 않았어요');return false}
+  MSG[row]=r.text;SHORT[row]=!!r.short;GENKW[row]=kw;FAIL.delete(row);SEEN.delete(row);
+  outPut('saveMessage',row,r.text,kw);kwKeep();
+  return true;
+}
+// 실패: 있던 글이 있으면 그대로 두고, 없을 때만 실패 문구를 보여 준다 (FAIL인 글은 복사·저장하지 않는다)
+function genFail(row,e){if(!(MSG[row]||'').trim()||FAIL.has(row)){MSG[row]='[실패: '+errKo(e)+']';FAIL.add(row)}}
+function detOn(row){return VIEW==='detail'&&!!S[CI]&&S[CI].row===row}
+// 생성 상황이 바뀌면 지금 보이는 화면만 고친다. 첫 화면에서 키워드를 적는 중이면 칸이 닫히지 않게 숫자와 버튼만
+function genShow(row){
+  if(VIEW==='list'){refreshCards();updGB()}
+  else if(VIEW==='detail'){if(row&&!detOn(row))updDetCounter();else if(!document.getElementById('msgbox'))rDet(false)}
+  else if(VIEW==='input'){
+    var a=document.activeElement;
+    if(a&&a.tagName==='INPUT'){
+      S.forEach(function(s){updRow(s.row)});updGB();
+      var b=document.querySelector('.bar-info');if(b)b.innerHTML=homeInfo();
+      return;
+    }
+    var y=window.scrollY;rInput();window.scrollTo(0,y);
+  }
 }
 
 // ═══ 새로 시작 (메시지 회차) ═══
@@ -893,7 +1000,7 @@ function roundAsk(){
     '<button class="btn btn-y" onclick="closeModal();roundStart()">새로 시작</button></div>');
 }
 function roundSnap(){
-  return S.map(function(s){return{s:s,m:MSG[s.row],d:DONE.has(s.row),k:KW[s.row],g:GENKW[s.row],p:PrevKW[s.row],sh:SHORT[s.row],f:FAIL.has(s.row),pm:s.prevMsg,ps:s.prevSent}});
+  return S.map(function(s){return{s:s,m:MSG[s.row],d:DONE.has(s.row),k:KW[s.row],g:GENKW[s.row],p:PrevKW[s.row],sh:SHORT[s.row],f:FAIL.has(s.row),pm:s.prevMsg,ps:s.prevSent,km:s.keepMsg}});
 }
 function roundRestore(b){
   b.forEach(function(x){var r=x.s.row;
@@ -902,37 +1009,85 @@ function roundRestore(b){
     if(x.g!==undefined)GENKW[r]=x.g;else delete GENKW[r];
     if(x.sh!==undefined)SHORT[r]=x.sh;else delete SHORT[r];
     PrevKW[r]=x.p;if(x.d)DONE.add(r);else DONE.delete(r);if(x.f)FAIL.add(r);else FAIL.delete(r);
-    x.s.prevMsg=x.pm;x.s.prevSent=x.ps;
+    x.s.prevMsg=x.pm;x.s.prevSent=x.ps;x.s.keepMsg=x.km;
+  });
+  kwKeep();
+}
+// ROUND_NO: 이 화면이 알고 있는 회차 번호 (예전 서버면 undefined) / ROUND_Q: 새로 시작이 됐는지 확인하지 못한 때
+// ROUND_RE: 회차가 바뀐 것을 알아서, 줄에 선 저장이 끝나면 목록을 새로 받는다 / ROUND_ON: 답을 기다리는 새로 시작·되돌리기 (되면 true)
+var ROUND_NO,ROUND_Q=0,ROUND_RE=false,ROUND_ON=null;
+function isNet(e){return e instanceof TypeError||e instanceof SyntaxError}
+// 회차 요청. 답만 못 받았으면 서버의 회차 번호가 바뀌었는지 보고, 바뀌었으면 된 것으로 친다
+function roundPost(a){
+  var sent=false;
+  return outFlush().then(function(){sent=true;return apiPost(a,{rn:ROUND_NO},true)}).catch(function(e){
+    if(!sent||!isNet(e)||ROUND_NO===undefined)throw e;
+    return genWait(2500).then(function(){return apiGet('loadStudents2')}).then(function(d){
+      var rn=((d||[])[0]||{}).rn;if(rn===undefined||rn===ROUND_NO)throw e;
+      return {rn:rn};
+    }).catch(function(){e.doubt=true;throw e});
   });
 }
+// '새로 시작 실패'라고 했는데 서버의 회차가 바뀌어 있으면(내 것이 됐거나 다른 폰이 누름, 구분 못 함) 되돌리지 않고 새로 받는다.
+// 이 폰의 옛 글은 서버가 거절해 지난 글에 남고, 알림의 '다시 저장'으로 살린다
+function roundFix(){
+  if(!ROUND_Q)return Promise.resolve();
+  return apiGet('loadStudents2').then(function(d){
+    var rn=((d||[])[0]||{}).rn;
+    if(rn===undefined||rn===ROUND_NO){if(Date.now()-ROUND_Q>8000)ROUND_Q=0;return}
+    ROUND_Q=0;ROUND_RE=true;
+  });
+}
+// 다른 폰에서 회차가 바뀌었을 때: 목록을 새로 받는다 (적던 키워드는 폰에 있던 것으로 다시 채운다)
+function stuReload(){
+  kwKeep();MSG={};KW={};GENKW={};PrevKW={};SHORT={};SRV={};
+  [FAIL,DONE,AIKW,SEEN,EDITED].forEach(function(x){x.clear()});
+  init();
+}
 function roundStart(){
+  if(ROUND_ON){T('새로 시작하는 중이에요');ROUND_ON.then(function(ok){if(ok&&S.some(function(s){return MSG[s.row]||DONE.has(s.row)}))roundStart()});return}
   var b=roundSnap();
   S.forEach(function(s){var r=s.row;
+    if(!(MSG[r]&&!FAIL.has(r))&&s.prevMsg)s.keepMsg=s.prevMsg;
     s.prevMsg=(MSG[r]&&!FAIL.has(r))?MSG[r]:'';s.prevSent=DONE.has(r);
     PrevKW[r]=GENKW[r]||KW[r]||PrevKW[r]||'';
     delete KW[r];delete GENKW[r];AIKW.delete(r);clearMsg(s);DONE.delete(r);
   });
-  rInput();window.scrollTo(0,0);
-  apiPost('roundReset',{},true).then(function(){T('새로 시작했어요')}).catch(function(e){
-    roundRestore(b);if(VIEW==='input')rInput();T('새로 시작 실패: '+errKo(e));
+  kwKeep();rInput();window.scrollTo(0,0);
+  ROUND_ON=roundPost('roundReset').then(function(r){
+    ROUND_ON=null;
+    if(r&&r.clash){T(ROUND_Q?'새로 시작했어요':'다른 폰에서 이미 새로 시작했어요');roundRestore(b);stuReload();return}
+    ROUND_Q=0;if(r&&r.rn!==undefined)ROUND_NO=r.rn;
+    S.forEach(function(s){SRV[s.row]=''});T('새로 시작했어요');return true;
+  }).catch(function(e){
+    ROUND_ON=null;
+    var kw={};S.forEach(function(s){if((KW[s.row]||'').trim())kw[s.row]=KW[s.row]}); // 그 사이에 적은 키워드는 남긴다
+    if(e.doubt)ROUND_Q=Date.now();
+    roundRestore(b);for(var r in kw)KW[r]=kw[r];kwKeep();if(VIEW==='input')rInput();T('새로 시작 실패: '+errKo(e));
   });
 }
 function roundUndo(){
+  // 새로 시작의 답이 오기 전이면 기다렸다가 되돌린다 (새로 시작이 실패했으면 이미 옛 글이 돌아와 있다)
+  if(ROUND_ON){T('되돌리는 중이에요');ROUND_ON.then(function(ok){if(ok&&roundCanUndo())roundUndo()});return}
   var b=roundSnap();
   S.forEach(function(s){var r=s.row;
     if(!s.prevMsg&&!s.prevSent)return;
     if(s.prevMsg){MSG[r]=s.prevMsg;KW[r]=GENKW[r]=PrevKW[r]||''}
     s.prevMsg='';s.prevSent=false;
   });
-  rInput();
+  kwKeep();rInput();
   // 복사완료가 달 기준인지 회차 기준인지는 서버가 알므로, 되돌린 뒤 복사완료만 서버 것으로 맞춘다
-  apiPost('roundUndo',{},true).then(function(){
-    T('되돌렸어요');
+  ROUND_ON=roundPost('roundUndo').then(function(r){
+    ROUND_ON=null;
+    if(r&&r.clash){roundRestore(b);stuReload();T('다른 폰에서 바뀌어 새로 불러왔어요');return}
+    if(r&&r.rn!==undefined)ROUND_NO=r.rn;
+    S.forEach(function(s){SRV[s.row]=MSG[s.row]||''});T('되돌렸어요');
     return apiGet('loadStudents2').then(function(data){
       (data||[]).forEach(function(x){if(!S.some(function(s){return s.row===x.row}))return;if(x.done)DONE.add(x.row);else DONE.delete(x.row)});
       if(VIEW==='input')rInput();
-    },function(){});
+    }).catch(function(){}).then(function(){return true});
   }).catch(function(e){
+    ROUND_ON=null;
     roundRestore(b);if(VIEW==='input')rInput();T('되돌리기 실패: '+errKo(e));
   });
 }
@@ -946,15 +1101,25 @@ function pastList(s){
     if(!t||t===cur||seen[t])return;seen[t]=1;
     out.push({label:m?m[1]+'년 '+parseInt(m[2],10)+'월':'',text:t});
   });
+  (LOST[s.row]||[]).slice().reverse().forEach(function(x,i,a){
+    var t=x.v.trim();if(t===cur||seen[t])return;seen[t]=1;
+    out.unshift({label:x.o?'다른 곳에서 쓴 글':'이 폰에서 쓴 글',text:t,i:a.length-1-i});
+  });
   var pm=(s.prevMsg||'').trim();
   if(pm&&pm!==cur&&!seen[pm])out.unshift({label:s.prevSent?'지난번':'지난번 (복사 안 함)',text:pm});
+  pm=(s.keepMsg||'').trim();
+  if(pm&&pm!==cur&&!seen[pm]&&pm!==(s.prevMsg||'').trim())out.push({label:'예전 (복사 안 함)',text:pm});
   return out;
+}
+function pastHtml(s){
+  return pastList(s).map(function(x){return '<div class="past-item">'+(x.label?'<div class="past-label">'+esc(x.label)+'</div>':'')+'<div class="past-text">'+esc(x.text)+'</div>'+
+    (x.i===undefined?'':'<button type="button" class="btn btn-y" style="margin-top:10px" onclick="lostUse('+s.row+','+x.i+')">이 글로 바꾸기</button>')+'</div>'}).join('');
 }
 function pastOpen(row){
   var s=S.find(function(x){return x.row===row});if(!s)return;
   var l=pastList(s);if(!l.length){T('지난 글이 없어요');return}
   showModal('<div class="modal-title">'+esc(s.name)+' 지난 글</div>'+
-    l.map(function(x){return '<div class="past-item">'+(x.label?'<div class="past-label">'+esc(x.label)+'</div>':'')+'<div class="past-text">'+esc(x.text)+'</div></div>'}).join('')+
+    pastHtml(s)+
     '<div class="modal-btns"><button class="btn btn-d" onclick="closeModal()">닫기</button></div>');
 }
 
@@ -964,45 +1129,51 @@ function needGen(s){
   var m=MSG[s.row];
   return!m||!m.trim()||FAIL.has(s.row)||(KW[s.row]||'').trim()!==(GENKW[s.row]||'').trim();
 }
+// 있던 글이 지금 키워드로 쓴 글이 아님 (키워드를 바꾸고 아직 다시 안 썼거나, 만들다 실패했거나, 앱이 꺼졌음)
+function isStale(s){return!!MSG[s.row]&&!FAIL.has(s.row)&&!!(KW[s.row]||'').trim()&&needGen(s)}
 function clearMsg(s){delete MSG[s.row];delete SHORT[s.row];FAIL.delete(s.row)}
 function genAllSkip(){
-  CANCEL=false;GEN=true;
-  GEN_TG=S.filter(function(s){return(KW[s.row]||'').trim()&&!DONE.has(s.row)&&!REGEN.has(s.row)&&needGen(s)});
-  if(!GEN_TG.length){GEN=false;T('새로 생성할 학생이 없습니다');rList();return}
-  GEN_TG.forEach(clearMsg);
-  GT=GEN_TG.length;GC=0;
-  apiPost('saveKeywords',{updates:GEN_TG.map(function(s){return{row:s.row,kw:KW[s.row]}})});
-  rList();runGen(0);
+  if(GEN)return;
+  var tg=S.filter(function(s){return(KW[s.row]||'').trim()&&!DONE.has(s.row)&&!REGEN.has(s.row)&&needGen(s)});
+  if(!tg.length){T('새로 생성할 학생이 없습니다');rList();return}
+  genGo(tg);rList();
 }
 
 function resumeGen(){
-  GEN_TG=S.filter(function(s){return(KW[s.row]||'').trim()&&!DONE.has(s.row)&&!REGEN.has(s.row)&&(!MSG[s.row]||FAIL.has(s.row))});
-  if(!GEN_TG.length){T('생성할 학생이 없습니다');return}
-  GEN_TG.forEach(clearMsg);
-  CANCEL=false;GEN=true;GT=GEN_TG.length;GC=0;
-  rList();runGen(0);
+  if(GEN)return;
+  var tg=S.filter(function(s){return(KW[s.row]||'').trim()&&!DONE.has(s.row)&&!REGEN.has(s.row)&&(!MSG[s.row]||FAIL.has(s.row))});
+  if(!tg.length){T('생성할 학생이 없습니다');return}
+  genGo(tg);rList();
 }
 
-function runGen(idx){
-  if(CANCEL||!GEN){GEN=false;updGB();if(!hasMsg())rInput();return}
-  if(idx>=GEN_TG.length){GEN=false;GC=0;GT=0;updGB();return}
-  var s=GEN_TG[idx];
-  if(REGEN.has(s.row)||MSG[s.row]){runGen(idx+1);return}
-  GC=idx+1;updGB();
-  var kw=KW[s.row];
-  genKakao(s,kw,function(){return CANCEL}).then(function(r){
-    if(CANCEL){GEN=false;if(!hasMsg())rInput();return}
-    var m=r.text;if(r.short)SHORT[s.row]=true;
-    MSG[s.row]=m;GENKW[s.row]=kw;FAIL.delete(s.row);
-    apiPost('saveMessage',{row:s.row,text:m});
-    if(VIEW==='list')refreshCards();
-    if(VIEW==='detail'){updDetCounter();T(s.name+' 생성 완료 ✓')}
-    runGen(idx+1);
+// 다른 화면으로 가도 계속 만든다. 멈추는 것은 '취소'뿐
+// GEN_RUN: 이번 생성의 번호. 취소하면 바뀌어서 늦게 온 답은 버린다 / GEN_NOW: 지금 쓰고 있는 학생 줄 / GEN_FORCE: 키워드가 그대로여도 다시 쓸 줄
+var GEN_RUN=0,GEN_NOW=0,GEN_FORCE=new Set();
+function genGo(tg){
+  tg.forEach(genStart);
+  GEN=true;GEN_TG=tg;GT=tg.length;GC=0;runGen(0,++GEN_RUN);
+}
+function genStop(){GEN=false;GEN_NOW=0;GC=0;GT=0;GEN_FORCE.clear();genShow()}
+function genCancel(){GEN_RUN++;genStop()}
+// 차례를 기다리는, 이미 글이 있는 학생인지
+function genWaits(s){return GEN&&GEN_TG.indexOf(s)>=GC&&(needGen(s)||GEN_FORCE.has(s.row))}
+function runGen(idx,run){
+  if(run!==GEN_RUN)return;
+  if(idx>=GEN_TG.length){genStop();return}
+  var s=GEN_TG[idx],row=s.row;
+  if(REGEN.has(row)||DONE.has(row)||!needGen(s)&&!GEN_FORCE.has(row)){runGen(idx+1,run);return}
+  GC=idx+1;GEN_NOW=row;genShow(row);
+  var kw=KW[row];
+  genKakao(s,kw,function(){return run!==GEN_RUN}).then(function(r){
+    if(run!==GEN_RUN)return;
+    GEN_NOW=0;GEN_FORCE.delete(row);
+    if(genApply(s,r,kw)&&VIEW==='detail'){genShow(row);T(s.name+' 생성 완료 ✓')}
+    runGen(idx+1,run);
   }).catch(function(e){
-    if(CANCEL){GEN=false;return}
-    MSG[s.row]='[실패: '+errKo(e)+']';FAIL.add(s.row);
-    if(VIEW==='list')refreshCards();
-    runGen(idx+1);
+    if(run!==GEN_RUN)return;
+    GEN_NOW=0;GEN_FORCE.delete(row);genFail(row,e);
+    T(s.name+' 생성 실패: '+errKo(e));
+    runGen(idx+1,run);
   });
 }
 
@@ -1046,10 +1217,22 @@ function genRecover(jid,isCancelled){
   }
   return genWait(1500).then(poll);
 }
+// 연습용에서만: 글 쓰는 AI 고르기 (제미나이 / 클로드). 운영(IS_TEST=false)에서는 칸도 없고 보내지도 않는다
+var AI_PICK='gemini';try{if(localStorage.getItem('sori_ai')==='claude')AI_PICK='claude'}catch(e){}
+function aiPick(){
+  if(!IS_TEST)return '';
+  return '<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:10px 16px;font-size:13px;color:var(--sub)">글 쓰는 AI<div id="aiSeg" class="seg'+(AI_PICK==='claude'?' w':'')+'"><i></i><button type="button" onclick="aiSet(\'gemini\')">제미나이</button><button type="button" onclick="aiSet(\'claude\')">클로드</button></div></div>';
+}
+function aiSet(v){
+  AI_PICK=v;try{localStorage.setItem('sori_ai',v)}catch(e){}
+  var s=document.getElementById('aiSeg');if(s)s.classList.toggle('w',v==='claude');
+}
 function genKakao(s,kw,isCancelled){
+  GEN_BASE[s.row]=MSG[s.row]||'';
   function attempt(n){
     var jid=Math.random().toString(36).slice(2)+Date.now().toString(36);
-    return apiPost(GEN_V2?'generateKakao2':'generateKakao',{name:s.name,gg:s.gg,kw:kw,hist:s.hist,jid:jid}).then(got,function(e){
+    var req={name:s.name,gg:s.gg,kw:kw,hist:s.hist,jid:jid};if(IS_TEST)req.ai=AI_PICK;
+    return apiPost(GEN_V2?'generateKakao2':'generateKakao',req).then(got,function(e){
       if(GEN_V2&&/Unknown action/.test(e.message)){GEN_V2=false;return attempt(n)}
       var lost=e instanceof TypeError||e instanceof SyntaxError; // 연결이 끊김 (서버가 보낸 오류가 아님)
       return (lost&&GEN_V2?genRecover(jid,isCancelled):Promise.resolve(null)).then(function(d){
@@ -1081,7 +1264,7 @@ function updGB(){
   var el=document.getElementById('genBar');if(!el)return;
   if(!GEN||GT===0){el.style.display='none';return}
   el.style.display='flex';
-  el.innerHTML='<div class="spin-s"></div>'+GC+'/'+GT+'명 생성 중...<button class="btn btn-d" onclick="CANCEL=true;GEN=false;updGB();refreshCards()" style="padding:4px 10px;font-size:11px;margin-left:auto">취소</button>';
+  el.innerHTML='<div class="spin-s"></div>'+GC+'/'+GT+'명 생성 중...<button class="btn btn-d" onclick="genCancel()" style="padding:4px 10px;font-size:11px;margin-left:auto">취소</button>';
 }
 
 function updDetCounter(){
@@ -1179,7 +1362,11 @@ function buildOneCard(s,edit,status){
   else{avC='av-o';stC='st-review';stT=isShort?'짧음':'검수대기'}
 
   var stHtml;
-  if(EDITED.has(s.row)&&status==='review'){
+  if(status==='review'&&(REGEN.has(s.row)||GEN_NOW===s.row)){
+    stHtml='<span class="regen-wait"><span class="spin-s"></span>다시 쓰는 중</span>';
+  }else if(status==='review'&&genWaits(s)){
+    stHtml='<span class="card-st st-ungen">다시 쓰기 대기</span>';
+  }else if((EDITED.has(s.row)||isStale(s))&&status==='review'){
     stHtml='<button type="button" class="pill pill-review" onclick="event.stopPropagation();doRegenFromList('+s.row+')">다시 쓰기</button>';
   }else{stHtml='<span class="card-st '+stC+'">'+stT+'</span>'}
 
@@ -1191,7 +1378,7 @@ function buildOneCard(s,edit,status){
     stHtml+(status==='ungen'?'':'<span class="chev">'+ICON_NEXT+'</span>')+'</div>';
 }
 
-function onEditKw(row,v){if(KW[row]!==v)EDITED.add(row);KW[row]=v}
+function onEditKw(row,v){if(KW[row]!==v)EDITED.add(row);KW[row]=v;AIKW.delete(row);kwKeep()}
 
 function toggleEdit(){
   EDITMODE=!EDITMODE;
@@ -1201,27 +1388,54 @@ function toggleEdit(){
     if(EDITMODE){btn.textContent='수정 완료';btn.classList.remove('btn-d');btn.classList.add('btn-y')}
     else{
       btn.classList.remove('btn-y');btn.classList.add('btn-d');btn.textContent='키워드 수정';
-      var reviewS=S.filter(function(s){return isReview(s)});
-      apiPost('saveKeywords',{updates:reviewS.map(function(s){return{row:s.row,kw:KW[s.row]||''}})});
       refreshCards();
     }
   }
 }
 
 function doRegenFromList(row){
-  EDITED.delete(row);delete MSG[row];delete SHORT[row];
-  CANCEL=false;GEN=true;GEN_TG=[S.find(function(s){return s.row===row})];GT=1;GC=0;
-  refreshCards();updGB();runGen(0);
+  var s=S.find(function(x){return x.row===row});if(!s||!(KW[row]||'').trim())return;
+  EDITED.delete(row);GEN_FORCE.add(row);
+  if(GEN){GEN_TG.push(s);GT++;genShow()}else genGo([s]); // 만드는 중이면 그 뒤에 줄을 세운다
 }
 
 // ═══ Detail ═══
-function showDet(row,from){if(EDITMODE)return;if(!MSG[row])return;DET_FROM=from||'list';CI=S.findIndex(function(s){return s.row===row});rDet(false)}
+function showDet(row,from){if(EDITMODE)return;if(!MSG[row])return;if(VIEW!=='detail')LIST_Y={v:VIEW,y:window.scrollY};DET_FROM=from||'list';CI=S.findIndex(function(s){return s.row===row});rDet(false);window.scrollTo(0,0)}
 
 // 상세 화면에서 뒤로: 수정 중인 글은 저장하고, 들어온 화면으로 돌아감
 function goBackFromDet(){
-  var b=document.getElementById('msgbox');
-  if(b&&S[CI]){var r=S[CI].row;MSG[r]=b.value;apiPost('saveMessage',{row:r,text:b.value})}
+  editSave();
   if(DET_FROM==='input')rInput();else rList();
+  window.scrollTo(0,LIST_Y.v===VIEW?LIST_Y.y:0);
+}
+// 고치던 글을 저장한다 (바뀐 게 없으면 안 보냄)
+function editSave(){
+  var b=document.getElementById('msgbox'),s=S[CI];if(!b||!s)return;
+  if(b.value!==b._was){b._was=b.value;MSG[s.row]=b.value;outPut('saveMessage',s.row,b.value,kwAdopt(s.row));GEN_FORCE.delete(s.row);kwKeep()}
+  edDrop(s.row);
+}
+// 키워드를 바꾼 뒤 손으로 고친 글은 지금 키워드의 글로 본다 (일괄 생성이 덮지 않게). 글과 함께 보낼 키워드를 돌려준다
+function kwNew(row){var k=KW[row]||'';return k.trim()&&(MSG[row]||'').trim()&&k.trim()!==(GENKW[row]||'').trim()?k:undefined}
+function kwAdopt(row){var k=kwNew(row);if(k!==undefined){GENKW[row]=k;EDITED.delete(row)}return k}
+// 고치는 중인 글과 서버가 끝내 받지 않은 글을 폰에 남긴다 → 앱이 꺼져도 다음에 켤 때 이어서 저장한다
+// ED[줄]={n:이름, v:글, b:[서버에 있을 수 있는 내 글들, 고치기 전 글], kw:글과 함께 보낼 키워드}
+var ED={};
+function edKey(){return 'sori_ed_'+(IS_TEST?'t':'m')}
+function edKeep(){try{if(Object.keys(ED).length)localStorage.setItem(edKey(),JSON.stringify(ED));else localStorage.removeItem(edKey())}catch(e){}}
+function edPut(row,v,was,kw){var s=outStu(row);if(s){ED[row]={n:s.name,v:v,b:outKnown(row).concat(was),kw:kw};edKeep()}}
+function edDrop(row){if(ED[row]){delete ED[row];edKeep()}}
+function sameMsg(a,b){return String(a||'').replace(/\s+/g,'')===String(b||'').replace(/\s+/g,'')}
+function edLoad(){
+  var a={};try{a=JSON.parse(localStorage.getItem(edKey()))||{}}catch(e){}
+  Object.keys(a).forEach(function(k){
+    var d=a[k],row=rowOf(+k,d.n),cur=FAIL.has(row)?'':MSG[row]||'';
+    if(!row||!d.v.trim()||sameMsg(cur,d.v))return;
+    if(DONE.has(row)||!S.some(function(s){return s.row===row})||!d.b.some(function(x){return sameMsg(x,cur)})){lostPut(row,d.v,d.kw,false);LOST_NEW.push(row);return} // 그 사이 다른 글로 바뀌었거나 복사완료됐으면 덮지 않는다
+    MSG[row]=d.v;FAIL.delete(row);SEEN.add(row);
+    if(d.kw!==undefined)KW[row]=GENKW[row]=PrevKW[row]=d.kw;
+    outPut('saveMessage',row,d.v,d.kw);
+  });
+  ED={};edKeep();
 }
 
 function buildCarousel(anim){
@@ -1238,16 +1452,47 @@ function buildCarousel(anim){
   return h;
 }
 
+// AI가 키워드에 없는 진도를 적었는지: 글에 나온 교재 이름·권·번호가 키워드와 지난 글에 하나라도 없으면 true (띄어쓰기는 무시)
+// 손으로 고친 글(SEEN)은 선생님이 본 것이므로 다시 묻지 않는다
+var SEEN=new Set(),BOOKS='바이엘|체르니|하농|소나티네|부르크뮐러|알프레드|어드벤처|베이직스|인벤션|평균율|피아노의?숲';
+function madeUp(s){
+  var kw=[GENKW[s.row],KW[s.row]].filter(Boolean).join(' / ');
+  if(!kw.trim()||FAIL.has(s.row)||SEEN.has(s.row))return false;
+  function norm(t){return t.replace(/\[\d{4}-\d{2}\]/g,'/').replace(/(\d)\s+(?=\d)/g,'$1,').replace(/\s+/g,'').replace(/부르[크그][뮐밀]러/g,'부르크뮐러').replace(/어드벤[쳐처]/g,'어드벤처')}
+  var m=norm(MSG[s.row]||''),src=norm([kw,s.hist,s.prevMsg].filter(Boolean).join(' / ')),has={},bad=false;
+  var cnt=/^번(째|씩|이상|정도|이나|만|더|반복|연습(?!곡)|치|쳐|(의|을|으로|까지)(수업|레슨|연습(?!곡|하고있)|반복|기회|시도|나누|나눠|채우|진행|들))/;
+  var cntB=/^번(째|씩|이상|정도|이나|더|반복)/; // 교재 이름 바로 뒤의 번호
+  var inBook=new RegExp('('+BOOKS+'|\\d권)(\\d+번?)?(의|에서|은|는|,)?$'),often=/(모두|총|전부|하루|일주일|한주|매주|매일|한달|한시간|날마다|때마다|최소|적어도)[가-힣]{0,3}$/;
+  (src.match(/\d+/g)||[]).forEach(function(n){has[+n]=1});
+  src.replace(/(\d+)[~\-–](\d+)/g,function(_,a,b){if(b-a<60)for(var i=+a;i<=+b;i++)has[i]=1}); // "12~15번"
+  m.replace(new RegExp('('+BOOKS+')(\\d*)','g'),function(a,b,n,i){if(src.indexOf(b)<0||n&&!has[+n]&&!cntB.test(m.substr(i+a.length,8)))bad=true});
+  m.replace(/(\d+)(권|번|쪽|페이지|단원)/g,function(all,n,u,i){
+    var after=m.substr(i+all.length,12),pre=m.slice(Math.max(0,i-16),i).replace(/\d+번?[~\-–,]$/,'');
+    if(u==='번'){
+      var bk=inBook.test(pre);
+      if((bk?cntB:cnt).test(u+after)||+n<=5&&/손가락/.test(m.substr(Math.max(0,i-8),20+all.length)))return; // 횟수, 손가락 번호
+      // 교재나 권 바로 뒤가 아니면, '12번 곡·12번까지·12번을'처럼 곡을 가리킬 때만 번호로 본다 ('모두 8번 진행', '하루에 3번'은 횟수)
+      if(!bk&&(often.test(pre)||!/^(연습)?곡|^(까지|부터|을|의|으로|에서|과)/.test(after)))return;
+    }
+    if(u==='권'?src.indexOf(n+'권')<0&&!new RegExp('('+BOOKS+')'+n+'(?![\\d번])').test(src):!has[+n])bad=true;
+  });
+  return bad;
+}
+
 function rDet(slide){
   setView('detail');
   var s=S[CI],m=MSG[s.row]||'',d=DONE.has(s.row),isShort=SHORT[s.row];
   var gl=S.filter(function(x){return MSG[x.row]});
   var pos=gl.findIndex(function(x){return x.row===s.row})+1;
   var sentBadge=d?'<div class="sent-badge">복사 완료</div>':'';
-  var shortWarn=(!d&&isShort)?'<div class="short-warn">메시지가 짧거나 중간에 끊겼을 수 있어요. 확인 후 수정하세요.</div>':'';
+  var warn=[];
+  if(!d&&isShort)warn.push('메시지가 짧거나 중간에 끊겼을 수 있어요. 확인 후 수정하세요.');
+  if(!d&&isStale(s)&&!SEEN.has(s.row)){if(!REGEN.has(s.row)&&GEN_NOW!==s.row&&!genWaits(s))warn.push('키워드를 바꾸기 전에 쓴 글이에요')}
+  else if(!d&&madeUp(s))warn.push('키워드에 없는 진도가 있어요. 확인해 주세요');
+  var shortWarn=warn.length?'<div class="short-warn" id="detWarn">'+warn.join('<br>')+'</div>':'';
   var tagHtml='';
   if(!d){
-    if(REGEN.has(s.row))tagHtml='<div class="regen-wait"><div class="spin-s"></div>다시 쓰는 중...</div>';
+    if(REGEN.has(s.row)||GEN_NOW===s.row)tagHtml='<div class="regen-wait"><div class="spin-s"></div>다시 쓰는 중...</div>';
     else tagHtml='<button type="button" class="regen-tag" onclick="doRegen('+s.row+')">'+ICON_REGEN+'다시 쓰기</button>';
   }
   var btns;
@@ -1256,7 +1501,7 @@ function rDet(slide){
 
   var msgHtml;
   if(d){msgHtml='<div class="msg-card done"><div class="msg-display done">'+esc(m)+'</div></div>'}
-  else{msgHtml='<div class="msg-card"><div class="msg-display" id="msgdiv" onclick="enterEdit('+s.row+')">'+esc(m)+'</div><div class="msg-foot"><span class="msg-edit-hint">탭하여 수정</span>'+tagHtml+'</div></div>'}
+  else{msgHtml='<div class="msg-card"><div class="msg-display" id="msgdiv" onclick="enterEdit('+s.row+',event)">'+esc(m)+'</div><div class="msg-foot"><span class="msg-edit-hint">탭하여 수정</span>'+tagHtml+'</div></div>'}
 
   var wrap=slide?'<div class="det-body slide">':'<div class="det-body">';
   Q('app',
@@ -1285,31 +1530,41 @@ var ICON_PEN=_ic('<path d="M4 20h4L19 9l-4-4L4 16v4z"></path><line x1="13.5" y1=
 var ICON_PLUS=_ic('<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>');
 var ICON_COPY=_ic('<rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path>',17);
 
-function enterEdit(row){
-  var div=document.getElementById('msgdiv');if(!div)return;
-  var m=MSG[row]||'';
+function enterEdit(row,e){
+  var div=document.getElementById('msgdiv');if(!div||Date.now()-COPY_AT<600)return; // 복사하기를 잇달아 누른 것
+  var m=FAIL.has(row)?'':MSG[row]||'',at=e?caretAt(div,e):m.length; // 실패 문구는 빈 칸으로
   var ta=document.createElement('textarea');
-  ta.className='msg-area';ta.id='msgbox';ta.value=m;
-  ta.addEventListener('input',function(){MSG[row]=this.value;SHORT[row]=false});
-  ta.addEventListener('touchmove',function(){ta.blur()},{passive:true});
+  ta.className='msg-area';ta.id='msgbox';ta.value=ta._was=m;
+  ta.addEventListener('input',function(){
+    if(this.value.trim())FAIL.delete(row);
+    MSG[row]=this.value;SHORT[row]=false;SEEN.add(row);edPut(row,this.value,ta._was,kwNew(row));
+    if(ta.scrollHeight>ta.clientHeight)ta.style.height=ta.scrollHeight+'px'; // 글이 길어지면 칸도 길어지게
+  });
   div.parentNode.replaceChild(ta,div);
+  ta.parentNode.classList.add('ed');
   var hint=document.querySelector('.msg-edit-hint');
-  if(hint)hint.innerHTML='<span onclick="exitEdit('+row+')" style="color:#FFD43B;cursor:pointer;font-weight:600">수정 완료 ✓</span>';
+  if(hint)hint.innerHTML='<button type="button" class="btn btn-y" onclick="exitEdit('+row+')">수정 완료</button>';
   ta.style.height='auto';ta.style.height=Math.max(220,ta.scrollHeight)+'px';
-  ta.focus();
+  ta.focus({preventScroll:true});ta.setSelectionRange(at,at);
   histSync();
+}
+// 누른 자리가 글의 몇 번째 글자인지
+function caretAt(div,e){
+  var n=div.firstChild,r=null;div.style.webkitUserSelect=div.style.userSelect='text';
+  try{r=document.caretRangeFromPoint(e.clientX,e.clientY)}catch(x){}
+  return r&&n&&r.startContainer===n?r.startOffset:div.textContent.length;
 }
 
 function exitEdit(row){
   var ta=document.getElementById('msgbox');if(!ta)return;
-  MSG[row]=ta.value;
-  apiPost('saveMessage',{row:row,text:ta.value});
-  ta.blur();
+  editSave();
+  ta.blur();ta.parentNode.classList.remove('ed');
   document.activeElement&&document.activeElement.blur();
   var div=document.createElement('div');
   div.className='msg-display';div.id='msgdiv';
-  div.setAttribute('onclick','enterEdit('+row+')');
-  div.textContent=ta.value;
+  div.setAttribute('onclick','enterEdit('+row+',event)');
+  div.textContent=MSG[row]||'';
+  var w=document.getElementById('detWarn');if(w&&SEEN.has(row))w.remove(); // 고쳤으면 안내도 치운다
   ta.parentNode.replaceChild(div,ta);
   var hint=document.querySelector('.msg-edit-hint');
   if(hint)hint.innerHTML='탭하여 수정';
@@ -1318,55 +1573,75 @@ function exitEdit(row){
 
 function nav(dir){
   var cur=S[CI];
-  if(!DONE.has(cur.row)){var b=document.getElementById('msgbox');if(b){MSG[cur.row]=b.value;apiPost('saveMessage',{row:cur.row,text:b.value})}}
+  if(!DONE.has(cur.row))editSave();
   var gl=S.filter(function(x){return MSG[x.row]});
   var p=gl.findIndex(function(x){return x.row===cur.row})+dir;
-  if(p>=0&&p<gl.length){CI=S.findIndex(function(x){return x.row===gl[p].row});rDet(dir>0)}
+  if(p>=0&&p<gl.length){CI=S.findIndex(function(x){return x.row===gl[p].row});rDet(dir>0);window.scrollTo(0,0)}
 }
 
-function doCopy(row){
-  var b=document.getElementById('msgbox'),m=b?b.value:MSG[row];MSG[row]=m;
-  try{navigator.clipboard.writeText(m)}catch(e){}
-  if(!DONE.has(row)){
-    DONE.add(row);SHORT[row]=false;
-    apiPost('markDone',{row:row,text:m}).catch(function(e){DONE.delete(row)});
+// 복사가 됐는지(true/false). 새 방식이 막힌 폰이면 예전 방식으로 한 번 더
+function copyText(t){
+  function old(){
+    var a=document.createElement('textarea'),ok=false;a.value=t;a.readOnly=true;a.style.cssText='position:fixed;top:0;opacity:0';
+    document.body.appendChild(a);a.select();try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok;
   }
-  var gl=S.filter(function(x){return MSG[x.row]});
-  var p=gl.findIndex(function(x){return x.row===row});
-  var nextPending=gl.slice(p+1).find(function(x){return!DONE.has(x.row)});
-  if(nextPending){CI=S.findIndex(function(x){return x.row===nextPending.row});rDet(true)}
-  else{T('모든 메시지 복사 완료!');setTimeout(function(){rInput()},1200)}
+  if(!navigator.clipboard)return Promise.resolve(old());
+  return navigator.clipboard.writeText(t).then(function(){return true},old);
+}
+var COPY_AT=0; // 잇달아 누른 것이 다음 학생까지 복사하지 않게 0.6초는 받지 않는다
+function doCopy(row){
+  if(Date.now()-COPY_AT<600)return;
+  var b=document.getElementById('msgbox'),m=b?b.value:MSG[row]||'',s=S.find(function(x){return x.row===row});
+  if(FAIL.has(row)||!m.trim()){T('아직 글이 없어요. 다시 쓰기를 눌러 주세요');return}
+  COPY_AT=Date.now();
+  copyText(m).then(function(ok){
+    if(!ok){COPY_AT=0;T('복사하지 못했어요. 한 번 더 눌러 주세요');return}
+    COPY_AT=Date.now();MSG[row]=m;
+    if(!DONE.has(row)){DONE.add(row);SHORT[row]=false;outPut('markDone',row,m,b&&m!==b._was||EDITED.has(row)?kwAdopt(row):undefined);edDrop(row);kwKeep()}
+    if(!detOn(row))return;
+    var gl=S.filter(function(x){return MSG[x.row]&&!FAIL.has(x.row)});
+    var p=gl.findIndex(function(x){return x.row===row});
+    // 뒤에 없으면 앞에 남은 학생으로
+    var nextPending=gl.slice(p+1).concat(gl.slice(0,p)).find(function(x){return!DONE.has(x.row)});
+    if(nextPending){CI=S.findIndex(function(x){return x.row===nextPending.row});rDet(true);window.scrollTo(0,0);T(s.name+' 글 복사했어요')}
+    else{
+      // 아직 못 만들었거나 실패한 학생이 남아 있으면 완료라고 하지 않는다
+      var left=S.some(function(x){return!DONE.has(x.row)&&((KW[x.row]||'').trim()||MSG[x.row])});
+      T(left?s.name+' 글 복사했어요':'모든 메시지 복사 완료!');setTimeout(function(){if(detOn(row)&&DONE.has(row)&&!MODAL_ID)rInput()},1200);
+    } // 그 사이에 다른 데로 갔으면 끌고 오지 않는다
+  });
 }
 
 function doRegen(row){
   var s=S.find(function(x){return x.row===row}),kw=KW[row]||'';
   if(!kw.trim()){T('키워드를 입력해주세요');return}
+  if(REGEN.has(row))return;
+  editSave();
   REGEN.add(row);rDet(false);
-  genKakao(s,kw).then(function(r){
-    REGEN.delete(row);
-    var m=r.text;SHORT[row]=r.short;
-    MSG[row]=m;GENKW[row]=kw;FAIL.delete(row);apiPost('saveMessage',{row:row,text:m});
-    if(VIEW==='detail'&&S[CI].row===row)rDet(false);
-  }).catch(function(e){REGEN.delete(row);T('실패: '+errKo(e));rDet(false)});
+  genKakao(s,kw).then(function(r){REGEN.delete(row);genApply(s,r,kw);genShow(row)})
+    .catch(function(e){REGEN.delete(row);genFail(row,e);T(s.name+' 다시 쓰기 실패: '+errKo(e));genShow(row)});
 }
 
 function undo(row){
-  DONE.delete(row);rDet(false);
-  apiPost('undoDone',{row:row}).catch(function(e){DONE.add(row);rDet(false)});
+  DONE.delete(row);rDet(false);outPut('undoDone',row);
 }
 
 function Q(id,h){document.getElementById(id).innerHTML=h}
 function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
-// 아래에 잠깐 뜨는 알림. undo(함수)를 주면 "되돌리기" 버튼이 붙고 조금 더 오래 떠 있는다
+// 아래에 잠깐 뜨는 알림. undo(함수)를 주면 "되돌리기"(또는 label) 버튼이 붙고 조금 더 오래 떠 있는다
 var T_TM=null,T_UNDO=null;
-function T(m,undo){
+function T(m,undo,label){
   var t=document.getElementById('toast');
   T_UNDO=undo||null;
-  t.innerHTML=esc(String(m))+(undo?'<button type="button" onclick="tUndo()">되돌리기</button>':'');
+  t.innerHTML=esc(String(m))+(undo?'<button type="button" onclick="tUndo()">'+(label||'되돌리기')+'</button>':'');
   t.classList.toggle('act',!!undo);t.classList.add('on');
-  clearTimeout(T_TM);T_TM=setTimeout(function(){t.classList.remove('on','act');T_UNDO=null},undo?6000:2500);
+  clearTimeout(T_TM);T_TM=setTimeout(function(){tOff()},undo?6000:2500);
 }
-function tUndo(){var f=T_UNDO;T_UNDO=null;clearTimeout(T_TM);document.getElementById('toast').classList.remove('on','act');if(f)f()}
+function tOff(){
+  var t=document.getElementById('toast');T_UNDO=null;t.classList.remove('on');
+  clearTimeout(T_TM);T_TM=setTimeout(function(){t.classList.remove('act')},260); // 다 흐려진 뒤에 자리를 되돌린다
+}
+function tUndo(){var f=T_UNDO;tOff();if(f)f()}
 
 // ═══ 저장 줄 세우기 ═══
 // 화면은 누르는 즉시 바뀌고, 서버에는 뒤에서 보낸다. 같은 원생에 대한 저장은 누른 순서대로 하나씩 간다
@@ -1379,7 +1654,200 @@ function wq(name,fn){
   p.then(done,done);
   return p;
 }
-function wqShow(){var el=document.getElementById('sync');if(el)el.classList.toggle('on',WQ_N>0)}
+function wqShow(){
+  var el=document.getElementById('sync');if(!el)return;
+  if(WQ_N>0||OUT_BAD)el.lastChild.nodeValue=WQ_N>0?'저장 중':'저장 대기 중';
+  el.classList.toggle('on',WQ_N>0||OUT_BAD);
+}
+
+// ═══ 메시지 저장 줄 (글·복사완료·키워드) ═══
+// 누른 순서대로 하나씩 서버에 보낸다. 인터넷이 끊기면 폰에 남겨 두고(앱을 꺼도 남음) 연결되면 이어서 보낸다
+// 한 건: {a:할 일, row, n:이름, v:글, kw:그 글을 만든 키워드(새 글일 때만), b:[서버에 있을 수 있는 내 글들]}, t = 보내 본 횟수, s = 글은 갔고 키워드만 남음
+// SRV: 서버에 저장돼 있는 글
+var SRV={},OUT=[],OUT_ON=false,OUT_BAD=false,OUT_TM=null;
+function outKey(){return 'sori_out_'+(IS_TEST?'t':'m')}
+function outKeep(){try{if(OUT.length)localStorage.setItem(outKey(),JSON.stringify(OUT));else localStorage.removeItem(outKey())}catch(e){}}
+// 폰에 남겨 둔 것의 줄 번호: 앱을 끈 사이 시트에서 줄이 옮겨졌으면 이름으로 찾는다. 명단에 없으면 0
+function rowOf(row,n){var s=outStu(row,n)||S.concat(RET).find(function(s){return s.name===n});return s?s.row:0}
+function outStu(row,n){return S.concat(RET).find(function(s){return s.row===row&&(n===undefined||s.name===n)})}
+// 지금 서버에 있을 수 있는 이 폰의 글: 저장된 글 + 보냈거나 보내려는 글 (답을 못 받았어도 들어갔을 수 있다)
+function outKnown(row){return[SRV[row]||''].concat(OUT.filter(function(o){return o.row===row&&o.v!==undefined}).map(function(o){return o.v}))}
+function outPut(a,row,v,kw){
+  var last=null,s=outStu(row);OUT.forEach(function(o){if(o.row===row)last=o});
+  // 아직 한 번도 안 보낸 같은 학생의 저장은 새것으로 바꿔 둔다
+  if(last&&!last.t&&last.a==='saveMessage'&&a!=='undoDone'){last.a=a;last.v=v;if(kw!==undefined)last.kw=kw}
+  else if(last&&!last.t&&last.a==='markDone'&&a==='undoDone')last.a='saveMessage';
+  else OUT.push({a:a,row:row,n:s?s.name:'',v:v,kw:kw,b:outKnown(row)});
+  outKeep();outRun();
+}
+// name·base: 새 서버는 시트의 글이 base(이 폰이 아는 글)에 없으면 저장하지 않고 {clash:시트 내용}을 준다. 예전 서버는 무시하고 그대로 저장한다
+function outBody(o){
+  var b={row:o.r||o.row,name:o.n};if(o.a!=='undoDone')b.text=o.v;
+  if(Array.isArray(o.b))b.base=o.b.filter(function(x,i){return o.b.indexOf(x)===i}).slice(-8);
+  return b;
+}
+// 글을 먼저, 그 글을 만든 키워드를 바로 뒤에
+function outSend(o){
+  return(o.s?Promise.resolve():roundFix().then(function(){return outNeed(o)}).then(function(go){return go?apiPost(o.a,outBody(o),true):true}).then(function(d){
+    if(d&&d.clash){o.x=d.clash;return}
+    if(o.v!==undefined){SRV[o.row]=o.v;OUT.forEach(function(p){if(p!==o&&p.row===o.row)p.b=outKnown(o.row)})}
+    o.s=1;outKeep();
+  })).then(function(){return o.x||o.kw===undefined?true:apiPost('saveKeywords',{updates:[{row:o.r||o.row,name:o.n,kw:o.kw}]},true)});
+}
+// 다시 보내는 복사완료·되돌리기는 두 번 적히면 안 된다 (지난번 답만 못 받았을 수 있음) → 서버가 이미 그렇게 돼 있으면 안 보낸다
+function outNeed(o){
+  if(o.t<2||o.a!=='markDone'&&o.a!=='undoDone')return Promise.resolve(true);
+  return apiGet('loadStudents2').then(function(d){
+    var x=(d||[]).find(function(s){return s.name===o.n});if(!x)throw new Error('원생을 찾지 못했어요');
+    o.r=x.row; // 시트에서 줄을 옮겼을 수 있다
+    if(o.a==='undoDone')return !!x.done;
+    return !(x.done&&String(x.hist||'').split('|||').pop().trim().replace(/^\[[\d-]+\]\s*/,'')===String(o.v).trim());
+  });
+}
+function outRun(){
+  if(OUT_ON||!OUT.length)return;
+  var o=OUT[0];OUT_ON=true;clearTimeout(OUT_TM);o.t=(o.t||0)+1;outKeep();
+  function next(){OUT_ON=false;OUT.shift();outKeep()}
+  var slow=genWait(40000).then(function(){throw new TypeError('Failed to fetch')}); // 답이 안 오는 요청에 줄 전체가 막히지 않게
+  Promise.race([outSend(o),slow]).then(function(){
+    next();if(!(detOn(o.row)&&document.getElementById('msgbox')))edDrop(o.row);
+    if(OUT_BAD&&!OUT.length){OUT_BAD=false;if(!o.x)T('밀린 저장을 마쳤어요')}
+    if(o.x)outClash(o);
+    if(ROUND_RE&&!OUT.length){ROUND_RE=false;stuReload()}
+    wqShow();outRun();
+  },function(e){
+    var net=e instanceof TypeError||e instanceof SyntaxError||e.message==='LOCKED';
+    if(!net&&o.t>=3){ // 서버가 계속 거절
+      next();if(!OUT.length)OUT_BAD=false;wqShow();outFail(o);
+      T(o.n+(o.s?' 키워드':o.a==='saveMessage'?' 글':o.a==='markDone'?' 복사완료':' 되돌리기')+' 저장 실패: '+errKo(e));outRun();return;
+    }
+    OUT_ON=false;
+    if(!OUT_BAD){OUT_BAD=true;T('아직 저장하지 못했어요. '+(e instanceof TypeError?'인터넷이 되면':'잠시 뒤')+' 다시 보낼게요')}
+    wqShow();OUT_TM=setTimeout(outRun,net?15000:3000);
+  });
+}
+// 서버가 끝내 받지 않은 저장: 복사완료·되돌리기는 화면도 서버대로 돌려놓고, 글은 폰에 남겨 다음에 켤 때 다시 보낸다
+function outFail(o){
+  if(o.s||!outStu(o.row,o.n))return;
+  function left(f){return OUT.some(function(p){return p.row===o.row&&f(p)})}
+  if(o.a==='undoDone'){if(!left(function(p){return p.a==='markDone'}))DONE.add(o.row)}
+  else{
+    var i=OUT.findIndex(function(p){return p.row===o.row});
+    if(o.a==='markDone'&&i>=0&&OUT[i].a==='undoDone'){OUT.splice(i,1);outKeep()} // 완료가 안 됐으니 되돌릴 것도 없다
+    if(o.a==='markDone'&&!left(function(p){return p.a==='markDone'}))DONE.delete(o.row);
+    if(!left(function(p){return p.v!==undefined}))edPut(o.row,MSG[o.row]||'',o.v,o.kw);
+  }
+  kwKeep();genShow(o.row);
+}
+// 다른 폰이나 시트에서 바뀐 글이라 서버가 안 받음 → 화면을 서버 글로 맞추고, 내 글은 '지난 글'에 남긴다 (알림의 '다시 저장'으로 바로 내 글로)
+function outClash(o){
+  var d=o.x,row=o.row,s=outStu(row,o.n),v=o.v,kw=o.kw,was=DONE.has(row);
+  OUT.forEach(function(p){if(p.row===row){if(p.v!==undefined)v=p.v;if(p.kw!==undefined)kw=p.kw}});
+  OUT=OUT.filter(function(p){return p.row!==row});outKeep();
+  if(!s)return;
+  if(v===undefined)v=MSG[row]||'';
+  SRV[row]=d.msg;
+  var b=detOn(row)&&document.getElementById('msgbox');
+  if(b){ // 지금 고치는 중이면 적던 글은 그대로 두고, 저쪽 글을 남긴다
+    b._was=null;GENKW[row]=d.kw||'';edPut(row,b.value,d.msg,kw);
+    if(d.msg&&!sameMsg(d.msg,b.value)){lostPut(row,d.msg,d.kw,d.done,true);T(s.name+' 글이 다른 곳에서도 바뀌어 지난 글에 남겨 뒀어요')}
+    return;
+  }
+  var nk=kwNew(row);
+  FAIL.delete(row);SEEN.delete(row);SHORT[row]=false;PrevKW[row]=d.kw||'';
+  if(kw===undefined)kw=GENKW[row];
+  if(d.msg){MSG[row]=d.msg;GENKW[row]=d.kw||'';KW[row]=nk===undefined?GENKW[row]:nk}
+  else{delete MSG[row];delete GENKW[row]}
+  if(d.done)DONE.add(row);else DONE.delete(row);
+  kwKeep();
+  if(detOn(row)&&!d.msg)rInput();else genShow(row);
+  if(v.trim()&&!sameMsg(v,d.msg)){lostPut(row,v,kw,was);LOST_NEW.push(row);if(!ROUND_RE)lostTell()} // 새로 받을 때는 init이 알린다
+}
+// 저장하지 못하고 밀려난 글. 학생의 '지난 글'에서 다시 쓸 수 있다
+// LOST[줄]=[{n:이름, v:글, kw, d:복사완료였는지, o:다른 곳에서 쓴 글인지, t:때}]  LOST_NEW: 이번에 알려 줄 줄
+var LOST={},LOST_NEW=[];
+function lostKey(){return 'sori_lost_'+(IS_TEST?'t':'m')}
+function lostKeep(){try{if(Object.keys(LOST).length)localStorage.setItem(lostKey(),JSON.stringify(LOST));else localStorage.removeItem(lostKey())}catch(e){}}
+function lostLoad(){
+  var a={};try{a=JSON.parse(localStorage.getItem(lostKey()))||{}}catch(e){}
+  LOST={};
+  Object.keys(a).forEach(function(k){
+    a[k].forEach(function(x){
+      var r=rowOf(+k,x.n);if(r&&Date.now()-x.t<60*864e5)(LOST[r]=LOST[r]||[]).push(x); // 두 달 지나면 치운다
+    });
+  });
+  lostKeep();
+}
+function lostPut(row,v,kw,d,o){
+  var s=outStu(row);if(!s||!String(v||'').trim())return;
+  LOST[row]=[{n:s.name,v:v,kw:kw,d:d?1:0,o:o?1:0,t:Date.now()}].concat((LOST[row]||[]).filter(function(x){return!sameMsg(x.v,v)})).slice(0,5);
+  lostKeep();
+}
+function lostTell(){
+  var a=LOST_NEW.filter(function(r,i){return LOST[r]&&LOST_NEW.indexOf(r)===i});LOST_NEW=[];
+  if(!a.length)return;
+  T(LOST[a[0]][0].n+(a.length>1?' 외 '+(a.length-1)+'명':'')+' 글이 다른 곳에서 바뀌어 저장 안 됐어요',function(){a.forEach(function(r){lostUse(r,0)})},'다시 저장');
+}
+// 남겨 둔 글을 다시 쓴다. 지금 글은 대신 남겨 둔다
+function lostUse(row,i){
+  var x=(LOST[row]||[])[i],cur;if(!x)return;
+  if(MODAL_ID)modalAway();
+  if(detOn(row))editSave();
+  cur=FAIL.has(row)?'':MSG[row]||'';
+  LOST[row].splice(i,1);if(!LOST[row].length)delete LOST[row];
+  if(cur.trim())lostPut(row,cur,GENKW[row],DONE.has(row),!x.o);
+  lostKeep();
+  if(DONE.has(row)&&!x.d){DONE.delete(row);outPut('undoDone',row)}
+  MSG[row]=x.v;FAIL.delete(row);SEEN.add(row);SHORT[row]=false;
+  if(x.kw)KW[row]=GENKW[row]=x.kw;
+  if(x.d)DONE.add(row);
+  outPut(x.d?'markDone':'saveMessage',row,x.v,x.kw||undefined);kwKeep();
+  if(detOn(row))rDet(false);else genShow(row);
+}
+// 앞에 세워 둔 저장이 모두 간 뒤에 (못 가면 실패)
+function outFlush(){
+  outRun();
+  return new Promise(function(ok,no){(function w(){
+    if(!OUT.length)ok();else if(OUT_BAD&&!OUT_ON)no(new TypeError('Failed to fetch'));else setTimeout(w,150);
+  })()});
+}
+// 앱을 켤 때: 못 보낸 것을 화면에 먼저 반영한다. 줄과 이름이 맞는 것만
+function outLoad(){
+  if(!OUT.length)try{OUT=JSON.parse(localStorage.getItem(outKey()))||[]}catch(e){OUT=[]}
+  OUT.forEach(function(o){(o.u||[o]).forEach(function(x){
+    var r=rowOf(x.row,x.n);if(!r&&!o.u)T(x.n+' 저장 실패: 원생을 찾지 못했어요');
+    if(r&&r!==x.row){x.row=r;delete x.r}
+  })});
+  // 예전 앱이 남긴 {a:'saveKeywords', u:[{row,n,kw}]}: 뒤에 그 학생의 글이 있으면 글에 붙이고, 없으면 적어 둔 키워드로만 둔다
+  OUT.forEach(function(o,i){(o.u||[]).forEach(function(x){
+    var m=OUT.slice(i+1).find(function(p){return p.row===x.row&&p.v!==undefined});
+    if(m){if(m.kw===undefined)m.kw=x.kw}
+    else if(x.kw&&!DONE.has(x.row)&&S.some(function(s){return s.row===x.row&&s.name===x.n}))KW[x.row]=x.kw;
+  })});
+  OUT=OUT.filter(function(o){return!o.u&&outStu(o.row,o.n)});
+  // 서버 글이 이 폰이 알던 글도, 보내려던 글도 아니면 다른 곳에서 바꾼 것 → 폰에 남은 옛 저장으로 덮지 않는다
+  var skip={};
+  OUT.forEach(function(o){
+    var r=o.row;if(SRV[r]===undefined||skip[r])return;
+    var q=OUT.filter(function(p){return p.row===r});
+    if(q.every(function(p){return Array.isArray(p.b)&&!p.b.some(function(x){return sameMsg(x,SRV[r])})&&!(p.v!==undefined&&sameMsg(p.v,SRV[r]))}))skip[r]=o.n;
+  });
+  Object.keys(skip).forEach(function(k){
+    var v,kw,d=false;OUT.forEach(function(o){if(o.row!==+k)return;if(o.v!==undefined)v=o.v;if(o.kw!==undefined)kw=o.kw;d=o.a==='markDone'});
+    if(v!==undefined){lostPut(+k,v,kw,d);LOST_NEW.push(+k)}
+  });
+  OUT=OUT.filter(function(o){return!skip[o.row]});
+  OUT.forEach(function(o){
+    if(o.a==='undoDone'){DONE.delete(o.row);return}
+    MSG[o.row]=o.v;FAIL.delete(o.row);
+    if(o.kw!==undefined)KW[o.row]=GENKW[o.row]=PrevKW[o.row]=o.kw;
+    else if(!KW[o.row])KW[o.row]=GENKW[o.row]=PrevKW[o.row]||'';
+    if(o.a==='markDone')DONE.add(o.row);
+  });
+  outKeep();
+}
+window.addEventListener('online',outRun);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')outRun()});
 
 // ═══ Tutorial ═══
 var TUT_STEP=0;
@@ -1440,8 +1908,8 @@ function checkFirstRun(){
 
 // ═══ 수납 현황표 (종이 양식) ═══
 // 기본은 전월·이번 달 두 칸. 월 제목(또는 "6개월 보기")을 누르면 6개월로 펼쳐진다.
-// 칸을 누르면 납부일·메모 창이 뜨고, 저장을 눌러야 기록된다. 이름 줄을 누르면 원생 정보 수정.
-var LDG={y:new Date().getFullYear(),m:new Date().getMonth()+1,wide:false,Y:{},at:{},busy:{},rows:[],saving:{},ver:{},swiped:0,lastDate:'',err:'',anim:'',pop:''};
+// 안 낸 칸은 두 번 누르면 오늘 날짜로 납부 (한 번 누르면 적힐 날짜가 흐리게 보인다). 낸 칸을 누르면 납부일·메모 창. 이름 줄을 누르면 원생 정보 수정.
+var LDG={y:new Date().getFullYear(),m:new Date().getMonth()+1,wide:false,Y:{},at:{},busy:{},rows:[],saving:{},saved:{},known:{},doubt:{},ver:{},swiped:0,lastDate:'',err:'',anim:'',pop:'',tap:null,hit:null,down:false};
 var RET=[]; // 퇴원 원생 (복원용)
 var LDG_METHODS=['카드','현금','앱','현영','계좌'];
 
@@ -1476,13 +1944,43 @@ function ldgDue(y,m){
   return n.getDate()>15?2:n.getDate()>5?1:0;
 }
 
+// ═══ 안내문 탭: 포스터 화면을 처음 누를 때 한 번만 불러온다 (그 전에는 앱 여는 속도에 영향 없음) ═══
+// PST: 0 안 부름 / 1 부르는 중 / 2 다 됨 / 3 실패. 다 되면 포스터가 'ready'를 보낸다
+var PD=0,PST=0,PAT=0,PTM=null;
+function posOpen(){
+  setView('poster');
+  if(PST===2||PST===1&&Date.now()-PAT<30000)return; // 30초 넘게 소식이 없으면 새로 부른다
+  posLoad();
+}
+function posLoad(){
+  var p=document.getElementById('poster');PST=1;PAT=Date.now();PD=0;clearTimeout(PTM);document.body.classList.remove('poster-in');
+  p.innerHTML='<div class="loading"><div class="spin"></div></div>';
+  var f=document.createElement('iframe');f.title='안내문 만들기';f.allow='web-share';
+  // 인터넷이 끊기면 오류 화면이 대신 들어온다 (안을 들여다볼 수 없음)
+  f.onload=function(){if(PST===1){clearTimeout(PTM);PTM=setTimeout(posFail,posDoc(f)?8000:0)}};
+  f.src='poster.html#app';p.appendChild(f);
+}
+function posDoc(f){try{return f.contentDocument&&f.contentDocument.body}catch(e){return null}}
+function posReady(){clearTimeout(PTM);PST=2;var p=document.getElementById('poster'),l=p.querySelector('.loading');if(l)l.remove();p.querySelector('iframe').classList.add('on')}
+function posFail(){
+  var p=document.getElementById('poster'),b=posDoc(p.querySelector('iframe'));if(b&&b.dataset.ready)return posReady();
+  PST=3;p.innerHTML='<div class="loading"><div>안내문을 불러오지 못했어요</div><button type="button" class="btn btn-y" onclick="posLoad()">다시 시도</button></div>';
+}
+function posFrame(){var f=document.querySelector('#poster iframe');return f&&f.contentWindow}
+window.addEventListener('message',function(e){
+  if(!e.data||e.source!==posFrame())return;
+  if(e.data.sori==='ready')return posReady();
+  if(e.data.sori!=='depth')return;
+  PD=e.data.d;document.body.classList.toggle('poster-in',!!e.data.hide);histSync();
+});
 function switchTab(t){
-  if(t==='ledger'){if(VIEW!=='ledger')ldgOpen()}
+  if(t==='poster'){if(VIEW!=='poster')posOpen()}
+  else if(t==='ledger'){if(VIEW!=='ledger')ldgOpen()}
   else if(t==='stu'){if(VIEW!=='students')rStudents()}
   else if(VIEW!=='input')rInput();
 }
 
-function ldgOpen(){LDG.pct=0;LDG.sel=null;setView('ledger');ldgLoad()}
+function ldgOpen(){LDG.pct=0;LDG.sel=null;LDG.tap=null;setView('ledger');ldgLoad()}
 
 // 폰에 저장된 표를 먼저 보여주고, 뒤에서 최신 내용을 받아 바꾼다 (1년치 = 요청 1번)
 // 표는 기다리지 않고 바로 그린다. 아직 못 받은 해의 칸만 "받는 중"으로 두고, 도착하면 채운다.
@@ -1502,14 +2000,14 @@ function ldgLoad(force){
 function ldgFetchYear(y){
   if(LDG.busy[y])return;
   LDG.busy[y]=true;
-  var gen=STU_GEN;
+  var gen=STU_GEN,t0=Date.now();
   apiGet('loadPaymentYear',{year:y}).then(function(d){
     LDG.busy[y]=false;
     // 받는 사이에 원생 정보를 고쳤으면 옛 내용일 수 있다 → 버리고, 저장이 끝난 뒤 다시 받는다
     if(STU_BUSY||gen!==STU_GEN){if(!STU_BUSY&&VIEW==='ledger')ldgFetchYear(y);return}
     LDG.at[y]=Date.now();
     var first=!LDG.Y[y];
-    ldgKeepSaving(y,d);
+    ldgKeepSaving(y,d,t0);
     LDG.Y[y]=d;ldgWriteCache(y);
     if(VIEW!=='ledger'||ldgYears().indexOf(y)<0)return;
     LDG.err='';if(first)LDG.fresh=y;
@@ -1522,9 +2020,12 @@ function ldgFetchYear(y){
   });
 }
 // 저장 중인 칸은 방금 받은 내용 대신 화면 값을 유지
-function ldgKeepSaving(y,d){
-  Object.keys(LDG.saving).forEach(function(k){
-    var v=LDG.saving[k];if(v.y!==y)return;
+// 받아 오는 사이에 저장이 끝난 칸(saved)도 화면 것을 그대로 둔다 (받아 온 것은 저장 전 모습일 수 있다)
+function ldgSaved(c){LDG.saved[c.key]={name:c.name,y:c.y,m:c.m,t:Date.now()};delete LDG.saving[c.key];delete LDG.doubt[c.key]}
+function ldgKeepSaving(y,d,t0){
+  Object.keys(LDG.saved).forEach(function(k){if(LDG.saved[k].y===y&&LDG.saved[k].t<t0)delete LDG.saved[k]});
+  Object.keys(LDG.saving).concat(Object.keys(LDG.saved)).forEach(function(k){
+    var v=LDG.saving[k]||LDG.saved[k];if(v.y!==y)return;
     var o=ldgStu(y,v.name),n=null;
     d.students.forEach(function(s){if(s.name===v.name)n=s});
     if(!o||!n)return;
@@ -1599,15 +2100,18 @@ function ldgCellHtml(i,c,isCur){
   var paid=!!(v&&v.paid),due=paid||s.retired||ldgBefore(s,c.y,c.m)?0:ldgDue(c.y,c.m),inner='';
   var pick=!!(LDG.sel&&LDG.sel[ldgKey(s.name,c.y,c.m)]);
   if(pick)return '<td class="'+cls+'" onclick="ldgEdit('+i+','+c.y+','+c.m+')"><div class="tl pick"><span class="pk">✓</span></div></td>';
-  if(paid)inner='<span class="pd"><span class="ck'+(LDG.pop===ldgKey(s.name,c.y,c.m)?' pop':'')+'">✓</span><span class="dt">'+ldgShortDate(v.date)+'</span></span>';
+  var tap=!paid&&LDG.tap&&LDG.tap.k===ldgKey(s.name,c.y,c.m);
+  if(tap)inner='<span class="dt">'+ldgShortDate(LDG.tap.d)+'</span>';
+  else if(paid)inner='<span class="pd"><span class="ck'+(LDG.pop===ldgKey(s.name,c.y,c.m)?' pop':'')+'">✓</span><span class="dt">'+ldgShortDate(v.date)+'</span></span>';
   else if(due)inner='<span class="due">미납</span>';
   if(v&&v.memo)inner+='<span class="memo">'+esc(String(v.memo))+'</span>';
-  return '<td class="'+cls+'" onclick="ldgEdit('+i+','+c.y+','+c.m+')"><div class="tl'+(paid?' paid':due?' d'+due:'')+'">'+inner+'</div></td>';
+  return '<td class="'+cls+'" onclick="ldgEdit('+i+','+c.y+','+c.m+')"><div class="tl'+(paid?' paid':tap?' tap':due?' d'+due:'')+'">'+inner+'</div></td>';
 }
 
 function ldgRender(){
   var cols=ldgCols(),now=new Date(),cy=now.getFullYear(),cm=now.getMonth()+1,h=ldgHeadHtml();
   var rows=LDG.rows=ldgRows();
+  if(LDG.tap&&(LDG.sel||LDG.tap.v!==ldgTapView()))LDG.tap=null; // 달이나 보기가 바뀌었다
   if(LDG.err)h+='<div class="bar"><span class="bar-info">불러오기 실패: '+esc(LDG.err)+'</span><button class="btn btn-d" onclick="ldgLoad(true)">다시 시도</button></div>';
   else h+=ldgSummaryHtml(rows);
   var nsel=LDG.sel?Object.keys(LDG.sel).length:0;
@@ -1627,24 +2131,82 @@ function ldgRender(){
   if(!rows.length)h+='<tr><td class="c-empty" colspan="'+(cols.length+1)+'">원생이 없어요</td></tr>';
   h+='</tbody></table></div>';
   h+='<div class="ldg-lg"><span>미납</span><span><i style="background:#FBF1CB"></i>6일부터</span><span><i style="background:#FBE1CA"></i>16일부터</span><span><i style="background:#F8D8D4"></i>달 넘김</span></div>';
-  h+='<div class="ldg-cap">칸을 누르면 납부일 · 이름을 누르면 원생 정보<br>표를 옆으로 밀거나 ‹ ›를 누르면 '+(LDG.wide?'3개월씩':'한 달씩')+' 넘어가요</div>';
+  h+='<div class="ldg-cap">칸을 두 번 누르면 오늘 납부 · 이름을 누르면 원생 정보<br>표를 옆으로 밀거나 ‹ ›를 누르면 '+(LDG.wide?'3개월씩':'한 달씩')+' 넘어가요</div>';
   if(LDG.sel)h+='<div class="ldg-pad"></div><div class="fab-wrap"><div class="det-btns"><button type="button" class="btn btn-d" onclick="ldgSelOff()">취소</button>'+
     '<button type="button" class="btn-fab" onclick="ldgSelAsk()"'+(nsel?'':' disabled')+'>'+(nsel?nsel+'칸 납부 처리':'칸을 골라주세요')+'</button></div></div>';
   var st=window.scrollY;Q('app',h);window.scrollTo(0,st);
-  LDG.anim='';LDG.pop='';LDG.fresh=0;
+  LDG.anim='';LDG.pop='';LDG.fresh=0;ldgFit();ldgTapMemo();
   var sb=document.getElementById('sumBar');
   if(sb)setTimeout(function(){sb.style.width=sb.getAttribute('data-to')+'%'},30);
 }
 
+// 폰의 글자 크기를 크게 해 두면 6개월 보기의 "12월"과 날짜가 칸을 넘친다 → 넘치는 만큼만 줄인다
+function ldgFit(){
+  var t=LDG.wide&&document.querySelector('#ldgWrap .ldg'),b=t&&t.querySelector('.tl');if(!b)return;
+  var p=document.createElement('span');p.className='dt';p.textContent='12/24';p.style.cssText='position:absolute;visibility:hidden';
+  b.appendChild(p);var r=(b.offsetWidth-2)/(p.offsetWidth+1);p.remove();
+  if(r<1)t.style.setProperty('--wz',r.toFixed(3));
+}
+
+// ── 칸을 한 번 누른 상태 (LDG.tap) ──
+// 다른 곳을 누르거나 달·보기·탭이 바뀌거나 3초가 지나면 사라진다. 저장은 두 번째 누름에서만 (ldgEdit)
+var LDG_TM=null;
+function ldgTapView(){return LDG.y+'|'+LDG.m+'|'+LDG.wide}
+function ldgTapOn(name,y,m){
+  ldgTapOff();
+  LDG.tap={k:ldgKey(name,y,m),name:name,y:y,m:m,d:ldgToday(),v:ldgTapView()};
+  ldgTapDraw(LDG.tap);LDG_TM=setTimeout(ldgTapEnd,3000);
+}
+function ldgTapOff(){var t=LDG.tap;clearTimeout(LDG_TM);LDG.tap=null;if(t&&VIEW==='ledger')ldgTapDraw(t)}
+// 손가락이 닿아 있는 동안에는 칸을 바꿔 그리지 않는다 (밀던 표가 멈춰 버린다)
+function ldgTapEnd(){if(LDG.down)LDG_TM=setTimeout(ldgTapEnd,300);else ldgTapOff()}
+// 그 칸 하나만 다시 그린다
+function ldgTapDraw(t){
+  var w=document.getElementById('ldgWrap'),i=-1,j=-1,now=new Date();
+  LDG.rows.forEach(function(r,k){if(r.name===t.name)i=k});
+  ldgCols().forEach(function(c,k){if(c.y===t.y&&c.m===t.m)j=k});
+  var tr=w&&i>=0&&j>=0?w.querySelectorAll('tbody tr')[i]:null;
+  if(tr)tr.children[j+1].outerHTML=ldgCellHtml(i,t,t.y===now.getFullYear()&&t.m===now.getMonth()+1);
+  ldgTapMemo();
+}
+// 흐린 칸 바로 위의 '메모' 단추. 누르면 납부일·메모 창
+function ldgTapMemo(){
+  var w=document.getElementById('ldgWrap'),b=w&&w.querySelector('.tapm'),el=w&&w.querySelector('.tl.tap'),t=LDG.tap;
+  if(b)b.remove();if(!el||!t)return;
+  b=document.createElement('button');b.type='button';b.className='tapm';b.textContent='메모';
+  b.onclick=function(){LDG.rows.forEach(function(r,i){if(r.name===t.name)ldgEdit(i,t.y,t.m,true)})};
+  w.appendChild(b);
+  var p=w.getBoundingClientRect(),q=el.getBoundingClientRect(),x=q.left-p.left+q.width/2-b.offsetWidth/2;
+  b.style.left=Math.max(6,Math.min(p.width-b.offsetWidth-6,x))+'px';b.style.top=(q.top-p.top-38)+'px';
+}
+document.addEventListener('pointerdown',function(e){
+  LDG.down=true;if(!LDG.tap)return;
+  var q=e.target.closest?e.target.closest('.tapm,td.c-m'):null;
+  if(!q||q.tagName==='TD'&&!q.querySelector('.tl.tap'))ldgTapOff();
+},true);
+// 저장하자마자 그 자리에 뜬 알림의 되돌리기가 잇단 누름에 눌리지 않게
+document.addEventListener('click',function(e){
+  if(LDG.hit&&Date.now()-LDG.hit.t<600&&e.target.closest&&e.target.closest('#toast')){e.stopPropagation();e.preventDefault()}
+},true);
+['pointerup','pointercancel'].forEach(function(t){document.addEventListener(t,function(){LDG.down=false},true)});
+
 // ── 칸: 납부일·메모 ──
-// 납부일은 직전에 저장한 날짜로 열린다 (같은 날 낸 사람들을 연달아 적기 편하게). 앱을 새로 켜면 오늘.
-function ldgEdit(i,y,m){
+// 안 낸 칸은 두 번 눌러 오늘 날짜로 바로 저장. 낸 칸, 퇴원 원생, '메모' 단추(memo)는 창을 연다
+// 납부일은 직전에 저장한 날짜로 열린다 (같은 날 낸 사람들을 연달아 적기 편하게). 앱을 새로 켜면 오늘. '메모' 단추로 열면 칸에 보이던 날짜
+function ldgEdit(i,y,m,memo){
   var s=LDG.rows[i];if(!s||!LDG.Y[y]||Date.now()-LDG.swiped<400)return;
   if(LDG.sel){ldgSelToggle(s.name,y,m);return}
-  var c=ldgCell(y,m,s.name)||{},paid=!!c.paid,a='('+i+','+y+','+m+',';
+  var c=ldgCell(y,m,s.name)||{},paid=!!c.paid,a='('+i+','+y+','+m+',',k=ldgKey(s.name,y,m),t=LDG.tap;
+  if(LDG.hit&&LDG.hit.k===k&&Date.now()-LDG.hit.t<250)return; // 방금 저장한 칸을 잇달아 누른 것
+  if(!paid&&!memo&&!s.retired){
+    if(!t||t.k!==k){ldgTapOn(s.name,y,m);return}
+    clearTimeout(LDG_TM);LDG.tap=null;LDG.hit={k:k,t:Date.now()};
+    ldgSave(s.name,y,m,true,t.d,c.memo||'',true);return;
+  }
+  ldgTapOff();
   showModal('<div class="modal-title">'+esc(String(s.name))+' · '+m+'월</div>'+
     '<div class="modal-fee">'+(Number(s.fee)?'수강료 <b>'+Number(s.fee).toLocaleString()+'원</b>':'수강료가 아직 안 적혀 있어요')+'</div>'+
-    '<label class="fld"><span>납부일</span><input type="date" id="edDate" value="'+esc(c.date||LDG.lastDate||ldgToday())+'"></label>'+
+    '<label class="fld"><span>납부일</span><input type="date" id="edDate" value="'+esc(c.date||(memo?t&&t.k===k?t.d:ldgToday():LDG.lastDate||ldgToday()))+'"></label>'+
     '<div class="chips"><button type="button" onclick="ldgPickDate(0)">오늘</button><button type="button" onclick="ldgPickDate(-1)">어제</button></div>'+
     '<label class="fld"><span>메모</span><input type="text" id="edMemo" maxlength="40" placeholder="예: 11만 주2회" value="'+esc(String(c.memo||''))+'"></label>'+
     '<div class="modal-btns">'+
@@ -1726,6 +2288,9 @@ function ldgApply(name,y,m,paid,date,memo,undoable){
   if(!next.paid&&!next.memo)delete s.months[m];else s.months[m]=next;
   if(next.paid){if(undoable)LDG.lastDate=next.date;if(!was.paid)LDG.pop=key}
   var ver=LDG.ver[key]=(LDG.ver[key]||0)+1;
+  // known: 서버에 있을 수 있는 이 칸의 모습들 (저장이 가는 중에 또 고치면 쌓인다)
+  // doubt: 저장에 실패했다고 나왔지만 답만 못 받았을 수 있는 모습들 (장부에는 들어갔을 수 있다)
+  var base=LDG.known[key]=(LDG.saving[key]&&LDG.known[key]||LDG.doubt[key]||[]).concat([was]).slice(-8);
   LDG.saving[key]={name:name,y:y,m:m};
   if(VIEW==='ledger')ldgRender();
   if(undoable){
@@ -1733,13 +2298,27 @@ function ldgApply(name,y,m,paid,date,memo,undoable){
       ldgSave(name,y,m,was.paid,was.date,was.memo);T('되돌렸어요');
     });
   }
-  return {key:key,ver:ver,prev:prev,next:next,name:name,y:y,m:m};
+  return {key:key,ver:ver,prev:prev,next:next,base:base,name:name,y:y,m:m};
 }
-function ldgCellBody(c){return {year:c.y,month:c.m,name:c.name,paid:c.next.paid,date:c.next.date,memo:c.next.memo}}
+function ldgCellBody(c){return {year:c.y,month:c.m,name:c.name,paid:c.next.paid,date:c.next.date,memo:c.next.memo,base:c.base}}
+// 다른 폰이나 장부에서 바뀐 칸이라 서버가 안 받음: 화면을 서버 것으로 맞추고, '다시 저장'을 누르면 내 것으로 저장
+function ldgClash(a){ // a = [[보낸 칸, 서버에 있는 모습]]
+  a=a.filter(function(x){return LDG.ver[x[0].key]===x[0].ver});if(!a.length)return;
+  a.forEach(function(x){
+    var c=x[0],v=x[1],s=ldgStu(c.y,c.name);ldgSaved(c);if(!s)return;
+    if(v.paid||v.memo)s.months[c.m]={paid:!!v.paid,date:v.date||'',memo:v.memo||''};else delete s.months[c.m];
+    ldgWriteCache(c.y);
+  });
+  if(VIEW==='ledger')ldgRender();
+  T(ldgWho(a.map(function(x){return x[0]}))+'이 다른 곳에서 바뀌어 저장 안 됐어요',function(){
+    ldgSaveMany(a.map(function(x){var c=x[0];return{name:c.name,y:c.y,m:c.m,paid:c.next.paid,date:c.next.date,memo:c.next.memo}}));T('다시 저장했어요');
+  },'다시 저장');
+}
+function ldgWho(cs){return cs[0].name+' '+cs[0].m+'월'+(cs.length>1?' 외 '+(cs.length-1)+'칸':'')}
 // 저장 실패: 그 칸을 저장 전 모습으로 (그 사이 같은 칸을 또 고쳤으면 건드리지 않는다 → 마지막 저장이 정리한다)
 function ldgRevert(c){
   if(LDG.ver[c.key]!==c.ver)return;
-  delete LDG.saving[c.key];
+  delete LDG.saving[c.key];LDG.doubt[c.key]=c.base.concat([c.next]);
   var s2=ldgStu(c.y,c.name);
   if(s2){if(c.prev)s2.months[c.m]=c.prev;else delete s2.months[c.m]}
 }
@@ -1747,11 +2326,12 @@ function ldgSave(name,y,m,paid,date,memo,undoable){
   var c=ldgApply(name,y,m,paid,date,memo,undoable);if(!c)return;
   return wq(name,function(){
     return apiPost('savePaymentCell',ldgCellBody(c),true);
-  }).then(function(){
+  }).then(function(r){
+    if(r&&r.clash){ldgClash([[c,r.clash]]);return}
     if(LDG.ver[c.key]!==c.ver)return;
-    delete LDG.saving[c.key];ldgWriteCache(y);
+    ldgSaved(c);ldgWriteCache(y);
   }).catch(function(e){
-    T('저장 실패: '+errKo(e));
+    T(ldgWho([c])+' 저장 실패: '+errKo(e));
     if(LDG.ver[c.key]!==c.ver)return;
     ldgRevert(c);
     if(VIEW==='ledger')ldgRender();
@@ -1765,26 +2345,28 @@ function ldgSaveMany(cells){
   if(!cs.length)return;
   function settle(){
     var ys=[];
-    cs.forEach(function(c){if(LDG.ver[c.key]===c.ver){delete LDG.saving[c.key];if(ys.indexOf(c.y)<0)ys.push(c.y)}});
+    cs.forEach(function(c){if(LDG.ver[c.key]===c.ver){if(LDG.saving[c.key])ldgSaved(c);if(ys.indexOf(c.y)<0)ys.push(c.y)}});
     ys.forEach(function(y){ldgWriteCache(y)});
   }
   function oneByOne(){ // 세 줄로 나눠 차례로. 실패한 칸만 되돌린다
-    var g=[],bad=0;
+    var g=[],bad=[],cl=[];
     cs.forEach(function(c,i){
-      g[i%3]=(g[i%3]||Promise.resolve()).then(function(){return apiPost('savePaymentCell',ldgCellBody(c),true)}).catch(function(){bad++;ldgRevert(c)});
+      g[i%3]=(g[i%3]||Promise.resolve()).then(function(){return apiPost('savePaymentCell',ldgCellBody(c),true)}).then(function(r){if(r&&r.clash)cl.push([c,r.clash])}).catch(function(){bad.push(c);ldgRevert(c)});
     });
-    return Promise.all(g).then(function(){if(bad){T(bad+'칸 저장 실패');if(VIEW==='ledger')ldgRender()}});
+    return Promise.all(g).then(function(){ldgClash(cl);if(bad.length){T(ldgWho(bad)+' 저장 실패');if(VIEW==='ledger')ldgRender()}});
   }
   var send=Promise.all(names.map(function(n){return WQ[n]||Promise.resolve()})).then(function(){
     if(LDG.noBatch)return oneByOne();
-    return apiPost('savePaymentCells',{cells:cs.map(ldgCellBody)},true).catch(function(e){
+    return apiPost('savePaymentCells',{cells:cs.map(ldgCellBody)},true).then(function(r){
+      if(r&&r.clash)ldgClash(r.clash.map(function(v){return[cs.find(function(c){return c.name===v.name&&c.y===v.year&&c.m===v.month}),v]}).filter(function(x){return x[0]}));
+    }).catch(function(e){
       if(!/Unknown action/.test(e.message))throw e;
       LDG.noBatch=true;return oneByOne();
     });
   });
   names.forEach(function(n){wq(n,function(){return send}).catch(function(){})});
   send.then(settle).catch(function(e){
-    T('저장 실패: '+errKo(e));
+    T(ldgWho(cs)+' 저장 실패: '+errKo(e));
     cs.forEach(ldgRevert);
     if(VIEW==='ledger')ldgRender();
   });
@@ -1799,7 +2381,7 @@ function stuFind(name){
   for(var i=0;i<RET.length;i++)if(RET[i].name===name)return RET[i];
   return null;
 }
-function stuAdopt(s){if(s.kw)KW[s.row]=s.kw;PrevKW[s.row]=s.prevKw||'';if(s.msg){MSG[s.row]=s.msg;GENKW[s.row]=s.kw||''}if(s.done)DONE.add(s.row)}
+function stuAdopt(s){SRV[s.row]=s.msg||'';if(s.kw)KW[s.row]=s.kw;PrevKW[s.row]=s.prevKw||'';if(s.msg){MSG[s.row]=s.msg;GENKW[s.row]=s.kw||'';if(/^\[실패: /.test(s.msg))FAIL.add(s.row)}if(s.done)DONE.add(s.row)}
 function stuFeeNum(t){var n=parseInt(String(t||'').replace(/,/g,''),10);return isNaN(n)?0:n}
 function stuRefresh(){if(VIEW==='ledger')ldgLoad(true);else if(VIEW==='students')rStudents()}
 // 레벨 색: 기초 → 초급 → 중급 → 고급 (요약 막대와 줄 앞 네모가 같은 색). 그 밖의 레벨은 -1(회색)
@@ -1961,9 +2543,9 @@ function stuSave(){
     T(name+' 정보를 저장했어요',function(){stuCommit(name,before);T('되돌렸어요')});
     return;
   }
-  var btn=document.getElementById('stSave');if(btn){btn.disabled=true;btn.textContent='저장 중...'}
+  var btn=document.getElementById('stSave'),id=MODAL_ID;if(btn){btn.disabled=true;btn.textContent='저장 중...'}
   apiPost('studentAdd',body).then(function(r){
-    closeModal();
+    if(MODAL_ID===id)closeModal(); // 그 사이에 연 다른 창은 닫지 않는다
     var n={row:r.row,name:name,grade:body.grade||'',gender:body.gender||'',gg:[body.grade,body.gender].filter(Boolean).join(' '),
       kw:'',prevKw:'',msg:'',hist:'',done:false,phone:body.phone||'',parentName:body.parentName||'',level:body.level||'',freq:body.freq||'',fee:body.fee||'',method:body.method||'',retired:false};
     S.push(n);stuAdopt(n);
@@ -1974,7 +2556,7 @@ function stuSave(){
     stuRefresh();
   }).catch(function(e){
     if(btn){btn.disabled=false;btn.textContent='저장'}
-    T('저장 실패: '+errKo(e));
+    T(name+' 원생 추가 실패: '+errKo(e));
   });
 }
 
@@ -1990,8 +2572,12 @@ function stuApply(orig,f){
   var p=stuFind(orig);
   function v(k){return f[k]==null?'':f[k]}
   if(p){
+    if(f.name!==orig){ // 못 보낸 메시지 저장도 새 이름으로 (켤 때 이름을 맞춰 본다)
+      OUT.forEach(function(o){(o.u||[o]).forEach(function(x){if(x.row===p.row)x.n=f.name})});outKeep();
+    }
     p.name=f.name;p.fee=v('fee');p.level=v('level');p.freq=v('freq');p.method=v('method');
     if(f.grade!==undefined){p.grade=v('grade');p.gender=v('gender');p.gg=[p.grade,p.gender].filter(Boolean).join(' ');p.parentName=v('parentName');p.phone=v('phone')}
+    if(f.name!==orig)kwKeep();
   }
   Object.keys(LDG.Y).forEach(function(y){
     var o=ldgStu(y,orig);if(!o)return;
@@ -2019,7 +2605,11 @@ function stuResync(){
 // 원생 정보 저장: 화면 먼저, 서버는 뒤에서. 실패하면 원래대로 돌린다
 function stuCommit(orig,f){
   var p=stuFind(orig),before=stuSnap(orig);
-  var body={origName:orig,name:f.name,fee:f.fee,method:f.method,level:f.level,freq:f.freq,grade:f.grade,gender:f.gender,parentName:f.parentName,phone:f.phone};
+  // 바꾼 항목만 보낸다 (안 바꾼 항목까지 보내면 다른 폰에서 고친 것을 옛 값으로 덮는다)
+  var body={origName:orig,name:f.name};
+  ['fee','method','level','freq','grade','gender','parentName','phone'].forEach(function(k){
+    if(f[k]!==undefined&&String(f[k]==null?'':f[k])!==String(before[k]==null?'':before[k]))body[k]=f[k];
+  });
   if(p)body.row=p.row;
   stuApply(orig,f);
   STU_BUSY++;STU_GEN++;
@@ -2043,7 +2633,11 @@ function stuRetire(retired){var name=STU_ED;closeModal();if(name)stuSetRetired(n
 function stuMove(name,retired){
   var from=retired?S:RET,to=retired?RET:S;
   for(var k=from.length-1;k>=0;k--){
-    if(from[k].name===name){var x=from.splice(k,1)[0];x.retired=retired;to.push(x);if(!retired)stuAdopt(x)}
+    if(from[k].name===name){
+      var x=from.splice(k,1)[0],sv=SRV[x.row],dk=KW[x.row];x.retired=retired;to.push(x);
+      if(retired){x.msg=FAIL.has(x.row)?'':MSG[x.row]||'';x.kw=GENKW[x.row]||'';x.done=DONE.has(x.row)} // 되돌리면 지금 글 그대로 돌아오게
+      else{stuAdopt(x);if(sv!==undefined)SRV[x.row]=sv;if(dk!==undefined)KW[x.row]=dk} // 적던 키워드도 그대로
+    }
   }
   S.sort(function(a,b){return a.row-b.row});RET.sort(function(a,b){return a.row-b.row});
   Object.keys(LDG.Y).forEach(function(y){var o=ldgStu(y,name);if(o){o.retired=retired;ldgWriteCache(y)}});
@@ -2068,7 +2662,7 @@ function stuSetRetired(name,retired,undoable){
 // 아이폰에서는 아무것도 쌓지 않는다 (IS_IOS).
 var HN=(history.state&&history.state.sori)||0,H_SKIP=false;
 function histNeed(){
-  var n=VIEW==='detail'?(DET_FROM==='input'?1:2):VIEW==='list'?1:VIEW==='ledger'?(LDG.wide?2:1)+(LDG.sel?1:0):VIEW==='students'?1:0;
+  var n=VIEW==='detail'?(DET_FROM==='input'?1:2):VIEW==='list'?1:VIEW==='ledger'?(LDG.wide?2:1)+(LDG.sel?1:0):VIEW==='students'?1:VIEW==='poster'?1+(PD?1:0):0;
   if(document.getElementById('msgbox'))n++;
   if(document.getElementById('modal').classList.contains('on'))n++;
   if(document.getElementById('tut').classList.contains('on'))n++;
@@ -2093,11 +2687,12 @@ function handleBack(){
   // 투토리얼 열려있으면 닫기
   if(document.getElementById('tut').classList.contains('on')){closeTutorial();return true}
   // 모달 열려있으면 닫기
-  if(document.getElementById('modal').classList.contains('on')){closeModal();return true}
+  if(document.getElementById('modal').classList.contains('on')){modalAway();return true}
   var ta=document.getElementById('msgbox');
   if(ta){exitEdit(S[CI].row);return true}
   if(VIEW==='detail'){goBackFromDet();return true}
   if(VIEW==='ledger'){if(LDG.sel)ldgSelOff();else if(LDG.wide)ldgToggleWide();else rInput();return true}
+  if(VIEW==='poster'){if(PD)posFrame().postMessage({sori:'back'},'*');else rInput();return true}
   if(VIEW==='students'){rInput();return true}
   if(VIEW==='list'){rInput();return true}
   // 메인화면 → false 리턴 → MainActivity에서 종료 팝업
