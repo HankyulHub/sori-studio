@@ -112,6 +112,8 @@ button.pill{cursor:pointer;transition:transform .12s}button.pill:active{transfor
 .pill-review{color:var(--review);background:var(--review-bg)}
 .pill-done{color:var(--done);background:var(--done-bg)}
 .pill-gen{color:#fff;background:var(--ink)}
+.pill-new{color:#fff;background:var(--review)}
+.new-tag{font-size:11px;font-weight:700;color:#fff;background:var(--review);border-radius:8px;padding:2px 7px;margin-left:4px;vertical-align:1px}
 .pill-ai{color:var(--ink);background:var(--field)}
 .pl-slot{margin-left:auto;display:flex}
 .pl-slot .regen-wait{font-size:12px}
@@ -813,11 +815,13 @@ function genFab(){
   return '<button class="btn-fab" id="gbtn" onclick="genAllSkip()" '+(fresh?'':'disabled')+'>'+label+'</button>';
 }
 // 줄 오른쪽 버튼: 생성 중 / 생성(키워드를 새로 적었을 때) / AI 글 확인 / AI 키워드(키워드가 빈 줄)
+// 새로 써 와서 아직 안 열어 본 글 (줄에 '방금 생성'으로 보임, 열면 사라짐)
+var NEWGEN=new Set();
 function genPill(s){
   if(REGEN.has(s.row)||GEN_NOW===s.row)return '<span class="pill regen-wait"><span class="spin-s"></span>생성 중</span>';
   if(KWBUSY.has(s.row))return '<span class="pill regen-wait"><span class="spin-s"></span>AI 키워드 쓰는 중</span>';
   if(!GEN&&(KW[s.row]||'').trim()&&needGen(s))return '<button type="button" class="pill pill-gen" onclick="event.stopPropagation();genOne('+s.row+')">생성</button>';
-  if(isReview(s))return '<button type="button" class="pill pill-review" onclick="event.stopPropagation();showDet('+s.row+',\'input\')">AI 글 확인</button>';
+  if(isReview(s))return '<button type="button" class="pill '+(NEWGEN.has(s.row)?'pill-new':'pill-review')+'" onclick="event.stopPropagation();showDet('+s.row+',\'input\')">'+(NEWGEN.has(s.row)?'방금 생성':'AI 글 확인')+'</button>';
   if(!GEN&&!DONE.has(s.row)&&!(KW[s.row]||'').trim())return '<button type="button" class="pill pill-ai" onclick="event.stopPropagation();kwAiRow('+s.row+')">AI 키워드</button>';
   return '';
 }
@@ -973,6 +977,7 @@ function genApply(s,r,kw){
   if(b){T(s.name+' 글을 고치는 중이라 새 글은 넣지 않았어요');return false}
   MSG[row]=r.text;SHORT[row]=!!r.short;GENKW[row]=kw;FAIL.delete(row);SEEN.delete(row);
   outPut('saveMessage',row,r.text,kw);kwKeep();
+  NEWGEN.add(row);
   return true;
 }
 // 실패: 있던 글이 있으면 그대로 두고, 없을 때만 실패 문구를 보여 준다 (FAIL인 글은 복사·저장하지 않는다)
@@ -1378,7 +1383,7 @@ function buildOneCard(s,edit,status){
   var cardClass=status==='done'?'card done-card':'card';
   var clickAction=status==='ungen'?'':'onclick="showDet('+s.row+')"';
   return '<div class="'+cardClass+'" '+clickAction+'>'+
-    '<div class="av '+avC+'">'+s.name[0]+'</div><div class="card-body"><div class="card-name">'+s.name+'</div>'+
+    '<div class="av '+avC+'">'+s.name[0]+'</div><div class="card-body"><div class="card-name">'+s.name+(NEWGEN.has(s.row)&&status!=='done'?' <span class="new-tag">방금 생성</span>':'')+'</div>'+
     '<div class="card-kw"><span class="card-kw-label">키워드</span><span class="card-kw-text">'+esc(kw.substring(0,35))+'</span></div></div>'+
     stHtml+(status==='ungen'?'':'<span class="chev">'+ICON_NEXT+'</span>')+'</div>';
 }
@@ -1485,6 +1490,7 @@ function madeUp(s){
 }
 
 function rDet(slide){
+  if(S[CI])NEWGEN.delete(S[CI].row);
   setView('detail');
   var s=S[CI],m=MSG[s.row]||'',d=DONE.has(s.row),isShort=SHORT[s.row];
   var gl=S.filter(function(x){return MSG[x.row]});
