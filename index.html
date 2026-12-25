@@ -361,10 +361,12 @@ body[data-view=blog] .toast{bottom:150px}
 .ldg .tl.d3{background:#F8D8D4;color:#A23A30}
 .ldg .tl .due{font-size:12.5px;font-weight:600}
 .ldg .tl .pd{display:block}
-/* 한 번 누른 칸: 한 번 더 누르면 적힐 날짜를 흐리게 보여 주고, 위에 '메모' 단추를 띄운다 (표 크기는 그대로) */
+/* 한 번 누른 칸: 한 번 더 누르면 적힐 날짜를 흐리게 보여 주고, 위에 '날짜·메모' 단추를 띄운다 (표 크기는 그대로) */
 .ldg .tl.tap{background:var(--card);border:1.5px dashed var(--done)}
 .ldg .tl.tap .dt{opacity:.5}
-.tapm{position:absolute;z-index:3;height:34px;padding:0 14px;border:none;border-radius:17px;background:var(--card);color:var(--ink);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 1px rgba(38,35,31,.16),0 3px 12px rgba(38,35,31,.22);animation:vOpa .15s ease both}
+.tapm{position:absolute;z-index:3;height:34px;padding:0 14px;display:flex;align-items:center;gap:6px;border:none;border-radius:10px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:0 3px 0 rgba(38,35,31,.25),0 6px 14px rgba(38,35,31,.25);animation:vOpa .15s ease both}
+.tapm:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(38,35,31,.25)}
+.tapm svg{width:14px;height:14px;flex-shrink:0;stroke:currentColor;color:#fff}
 .ldg.drag~.tapm{visibility:hidden}
 .ldg.wide .tl.tap .dt{font-size:calc(10.5px*var(--wz,1))}
 .ldg tr.r-ret .tl{opacity:.6}
@@ -2185,7 +2187,7 @@ function ldgTapDraw(t){
 function ldgTapMemo(){
   var w=document.getElementById('ldgWrap'),b=w&&w.querySelector('.tapm'),el=w&&w.querySelector('.tl.tap'),t=LDG.tap;
   if(b)b.remove();if(!el||!t)return;
-  b=document.createElement('button');b.type='button';b.className='tapm';b.textContent='메모';
+  b=document.createElement('button');b.type='button';b.className='tapm';b.innerHTML=ICON_PEN+'날짜·메모';
   b.onclick=function(){LDG.rows.forEach(function(r,i){if(r.name===t.name)ldgEdit(i,t.y,t.m,true)})};
   w.appendChild(b);
   var p=w.getBoundingClientRect(),q=el.getBoundingClientRect(),x=q.left-p.left+q.width/2-b.offsetWidth/2;
