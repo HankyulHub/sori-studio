@@ -267,10 +267,11 @@ body[data-view=input] .toast,body[data-view=ledger]:has(.fab-wrap) .toast{bottom
 /* 수납 현황은 아래에 큰 단추(일괄 수납)가 없으면 탭 줄 바로 위에 */
 body[data-view=ledger]:not(:has(.fab-wrap)) .toast{bottom:calc(72px + env(safe-area-inset-bottom))}
 /* 되돌리기가 붙은 알림은 탭 줄 위에. 단추를 지금 와 있는 탭 자리에 두고 글자 쪽은 눌러도 지나가므로, 학생 칸도 다른 탭도 막지 않는다 */
-body[data-view=input] .toast.act,body[data-view=ledger] .toast.act,body[data-view=students] .toast.act,body[data-view=blog] .toast.act{--t:min(20vw,100px);left:calc(50% - var(--t)*1.5 + 4px);max-width:calc(var(--t)*4 - 12px);bottom:calc(6px + env(safe-area-inset-bottom))!important;min-height:48px;flex-direction:row-reverse;padding:5px 16px 5px 5px;transform:translateY(12px)}
-body[data-view=input] .toast.act{left:calc(50% - var(--t)*2.5 + 8px)}
-body[data-view=students] .toast.act{left:auto;right:calc(50% - var(--t)*.5 + 4px);max-width:calc(var(--t)*3 - 12px);flex-direction:row;padding:5px 5px 5px 16px}
-body[data-view=blog] .toast.act{left:auto;right:calc(50% - var(--t)*1.5 + 4px);flex-direction:row;padding:5px 5px 5px 16px}
+body[data-view=input] .toast.act,body[data-view=ledger] .toast.act,body[data-view=students] .toast.act,body[data-view=blog] .toast.act{--t:calc((min(100vw,500px) - 16px)/5);left:calc(50% - var(--t)*1.5);max-width:calc(var(--t)*4);bottom:calc(6px + env(safe-area-inset-bottom))!important;min-height:48px;flex-direction:row-reverse;padding:5px 16px 5px 3px;transform:translateY(12px)}
+body[data-view=input] .toast.act button,body[data-view=ledger] .toast.act button,body[data-view=students] .toast.act button,body[data-view=blog] .toast.act button{width:calc(var(--t) - 6px);padding-left:0;padding-right:0}
+body[data-view=input] .toast.act{left:calc(50% - var(--t)*2.5)}
+body[data-view=students] .toast.act{left:auto;right:calc(50% - var(--t)*.5);max-width:calc(var(--t)*3);flex-direction:row;padding:5px 3px 5px 16px}
+body[data-view=blog] .toast.act{left:auto;right:calc(50% - var(--t)*2.5);flex-direction:row;padding:5px 3px 5px 16px}
 body[data-view=input] .toast.act.on,body[data-view=ledger] .toast.act.on,body[data-view=students] .toast.act.on,body[data-view=blog] .toast.act.on{transform:none}
 /* 창이 떠 있을 때는 창에 가리지 않게 위쪽에 */
 body:has(.modal-dim.on) #toast{top:28px;bottom:auto!important;left:50%;right:auto;max-width:calc(100vw - 32px);transform:translateX(-50%)}
