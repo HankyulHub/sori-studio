@@ -1224,7 +1224,7 @@ function genRecover(jid,isCancelled){
   return genWait(1500).then(poll);
 }
 // 연습용에서만: 글 쓰는 AI 고르기 (제미나이 / 클로드). 운영(IS_TEST=false)에서는 칸도 없고 보내지도 않는다
-var AI_PICK='gemini';try{if(localStorage.getItem('sori_ai')==='claude')AI_PICK='claude'}catch(e){}
+var AI_PICK='claude';try{if(localStorage.getItem('sori_ai')==='gemini')AI_PICK='gemini'}catch(e){}
 function aiPick(){
   if(!IS_TEST)return '';
   return '<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:10px 16px;font-size:13px;color:var(--sub)">글 쓰는 AI<div id="aiSeg" class="seg'+(AI_PICK==='claude'?' w':'')+'"><i></i><button type="button" onclick="aiSet(\'gemini\')">제미나이</button><button type="button" onclick="aiSet(\'claude\')">클로드</button></div></div>';
